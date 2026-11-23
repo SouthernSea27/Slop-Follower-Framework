@@ -37,11 +37,6 @@ Hotkeys: F7 opens the window by default. Summon all is unbound by default. Both 
 - Every second the plugin checks the vanilla `DialogueFollower` Follower alias. If someone was recruited there, they're added to the roster and the alias is cleared, so `PlayerFollowerCount` drops back to 0.
 - Dialogue actions are caught with the topic-info event. SFF's dialogue has no Papyrus fragments, so there are no scripts to compile.
 
-## Building
-Run `build.bat` on the VM. It configures into `C:\dev\_build\SFF`, builds RelWithDebInfo, copies the DLL into `dist\SKSE\Plugins`, and zips `dist` into `SFF-<version>.zip` (version from `version.txt`; it refuses to overwrite an existing archive, so bump the version first). `tools/gen_esp.py` regenerates `dist/SFF.esp` and `dist/Seq/SFF.seq`; `tools/dump_esp.py` verifies them.
-
-Run `build17.bat` for the Skyrim 1.7.x build. It unpacks `extern/clib17.zip` (alandtse CommonLibSSE-NG 16.10) into `extern/clib17`, configures into `C:\dev\_build\SFF17`, and writes `SFF-<version>-1.7.zip` and `SFF-<version>-1.7-source.zip`. Its log is `build17.log`.
-
 ## Status
 Tested in game on AE 1.6.x. The 1.7.x build compiles from the same code but hasn't been tested in game yet.
 
