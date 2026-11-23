@@ -1,0 +1,12 @@
+# build output and local files
+build.log
+build.status
+build17.log
+build17.status
+dist/SKSE/Plugins/SFF.dll
+dist/SKSE/Plugins/SFF.pdb
+dist/SKSE/Plugins/SFF_Licenses/
+dist17/
+extern/clib17/
+*.zip
+__pycache__/

@@ -1,0 +1,27 @@
+Slop Follower Framework (SFF) - third-party notices
+Build: Skyrim SE 1.5.97 / AE 1.6.x
+
+SFF.dll contains code from the components below. Each one's licence text is in this
+folder, and each licence allows this use.
+
+Component                         Licence        Used for                      Licence file
+--------------------------------  -------------  ----------------------------  ---------------------------------
+CommonLibSSE-NG (CharmedBaryon    MIT            Game structures and engine    CommonLibSSE-NG-LICENSE.txt
+fork of Ryan McKenzie's                          calls (statically linked)
+CommonLibSSE), commit b93280e8
+spdlog 1.14.1 (Gabi Melman)       MIT            Logging (statically linked)   spdlog-LICENSE.txt
+{fmt} 10.2.1 (Victor Zverovich)   MIT            Text formatting (static)      fmt-LICENSE.txt
+rapidcsv 8.82 (Kristofer          BSD-3-Clause   Used by CommonLibSSE-NG       rapidcsv-LICENSE.txt
+Berggren)                                        (header-only)
+SKSE Menu Framework API header    MIT            Calls into SKSE Menu          SKSEMenuFramework-LICENSE.txt
+(Thiago099)                                      Framework (header-only)
+Dear ImGui (Omar Cornut)          MIT            API mirrored by the header    DearImGui-LICENSE.txt
+
+Not included in this download, but needed when you play (install them separately):
+SKSE64 (SKSE team), Address Library for SKSE Plugins (meh321), PapyrusUtil SE
+(exiledviper, meh321), SKSE Menu Framework (Thiago099).
+
+Game data: SFF.esp depends on Skyrim.esm and reuses vanilla records by reference.
+Its riding follow package is a copy of the vanilla PlayerFollowerPackage with one
+setting changed. No Bethesda files are included. The Elder Scrolls V: Skyrim is (c)
+Bethesda Softworks LLC, a ZeniMax Media company.

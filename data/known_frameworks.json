@@ -1,0 +1,227 @@
+[
+  {
+    "name": "Extensible Follower Framework (EFF)",
+    "plugins": [],
+    "dlls": [],
+    "severity": "conflict",
+    "note": "Full follower framework with its own recruitment. Plugin filename not on any page checked.",
+    "verified": false,
+    "source": "https://www.nexusmods.com/skyrim/mods/12933"
+  },
+  {
+    "name": "Nether's Follower Framework (NFF)",
+    "plugins": [],
+    "dlls": [],
+    "severity": "conflict",
+    "note": "Full framework with extra follower slots. Base mod page not located; plugin names unconfirmed.",
+    "verified": false,
+    "source": "https://nexusmods.com/skyrim/mods/108283"
+  },
+  {
+    "name": "Ultimate Follower Overhaul (UFO)",
+    "plugins": ["UFO.esp"],
+    "dlls": [],
+    "severity": "conflict",
+    "note": "Follower overhaul that changes recruitment. Plugin confirmed on LE v1.2i page; SE port not checked.",
+    "verified": true,
+    "source": "https://www.nexusmods.com/skyrim/mods/14037"
+  },
+  {
+    "name": "Amazing Follower Tweaks (AFT)",
+    "plugins": ["AmazingFollowerTweaks.esp"],
+    "dlls": [],
+    "severity": "overlap",
+    "note": "Tweaks suite: speed, distance, dialogue. Also ships AmazingFollowerTweaks.bsa (archive, not a plugin).",
+    "verified": true,
+    "source": "https://www.nexusmods.com/skyrim/mods/15524?tab=docs"
+  },
+  {
+    "name": "Immersive Amazing Follower Tweaks (iAFT)",
+    "plugins": ["AmazingFollowerTweaks.esp"],
+    "dlls": [],
+    "severity": "overlap",
+    "note": "Modified AFT with reworked dialogue. Same plugin filename as AFT, so the two cannot coexist.",
+    "verified": true,
+    "source": "https://www.nexusmods.com/skyrimspecialedition/mods/71689"
+  },
+  {
+    "name": "AFT Managed Follower Boost",
+    "plugins": ["AFT_ManagedFollowerBoost.esp"],
+    "dlls": [],
+    "severity": "overlap",
+    "note": "AFT add-on that changes follower management and boosts. Needs AmazingFollowerTweaks.esp.",
+    "verified": true,
+    "source": "https://www.nexusmods.com/skyrimspecialedition/mods/7096?tab=docs"
+  },
+  {
+    "name": "Amazing Follower Tweaks SE port (Nexus 6656)",
+    "plugins": [],
+    "dlls": [],
+    "severity": "overlap",
+    "note": "SE conversion of AFT by an unnamed porter. Page lists no plugin filenames.",
+    "verified": false,
+    "source": "https://www.nexusmods.com/skyrimspecialedition/mods/6656"
+  },
+  {
+    "name": "kuertee Simple Multiple Followers",
+    "plugins": ["kuerteeSimpleMultipleFollowers.ESP", "kuerteeSimpleMultipleFollowers MCM.ESP"],
+    "dlls": [],
+    "severity": "conflict",
+    "note": "Multi-follower mod that changes recruitment. Plugin names from the advanced-version page.",
+    "verified": true,
+    "source": "https://www.nexusmods.com/skyrim/mods/31581?tab=docs"
+  },
+  {
+    "name": "NPC Party (doticu)",
+    "plugins": ["doticu_npc_party.esp"],
+    "dlls": [],
+    "severity": "conflict",
+    "note": "Party manager that recruits NPCs. Plugin from GitHub README; SKSE DLL not confirmed.",
+    "verified": true,
+    "source": "https://github.com/r-neal-kelly/doticu-npc-party"
+  },
+  {
+    "name": "Follower Live Package",
+    "plugins": [],
+    "dlls": [],
+    "severity": "overlap",
+    "note": "Follower package; wiki says it overwrites a plugin but names none. Role not confirmed.",
+    "verified": false,
+    "source": "https://wiki.nexusmods.com/index.php/Follower_Live_Package"
+  },
+  {
+    "name": "Underwhelming Multiple Followers (Larsepan)",
+    "plugins": [],
+    "dlls": [],
+    "severity": "conflict",
+    "note": "Multi-follower mod. Page names only LarsepanUMF.bsa (archive); plugin names not confirmed.",
+    "verified": false,
+    "source": "https://www.nexusmods.com/skyrimspecialedition/mods/25745"
+  },
+  {
+    "name": "Followers Unlimited (David Brasher)",
+    "plugins": [],
+    "dlls": [],
+    "severity": "overlap",
+    "note": "Lifts the follower recruitment limit. Base plugin name not confirmed; only numbered examples given.",
+    "verified": false,
+    "source": "https://www.nexusmods.com/skyrim/mods/10612"
+  },
+  {
+    "name": "Simple multi-follower mod by fox (Nexus 26712)",
+    "plugins": [],
+    "dlls": [],
+    "severity": "conflict",
+    "note": "Simple multi-follower support with catch-up and teleport. Title and plugin names not on page.",
+    "verified": false,
+    "source": "https://www.nexusmods.com/skyrimspecialedition/mods/26712"
+  },
+  {
+    "name": "Follower distance and catch-up (Mnrofrew, Nexus 45162)",
+    "plugins": [],
+    "dlls": [],
+    "severity": "overlap",
+    "note": "Keeps followers closer and speeds laggards via MCM. Uses SKSE; no plugin filenames on page.",
+    "verified": false,
+    "source": "https://www.nexusmods.com/skyrimspecialedition/mods/45162"
+  },
+  {
+    "name": "Follower Follow Distance (Tweakx)",
+    "plugins": [],
+    "dlls": [],
+    "severity": "overlap",
+    "note": "Dialogue-driven follow distance for followers and creatures. No plugin filename on page.",
+    "verified": false,
+    "source": "https://www.nexusmods.com/skyrimspecialedition/mods/130648"
+  },
+  {
+    "name": "Get Over Here SSE",
+    "plugins": ["GetOverHere.esp"],
+    "dlls": [],
+    "severity": "overlap",
+    "note": "Teleports a lagging follower to the player via a spell. Plugin name confirmed on page.",
+    "verified": true,
+    "source": "https://www.nexusmods.com/skyrimspecialedition/mods/20625"
+  },
+  {
+    "name": "Summon Followers (AeonVita)",
+    "plugins": [],
+    "dlls": [],
+    "severity": "overlap",
+    "note": "Spell that summons all current followers. Page names no plugin file.",
+    "verified": false,
+    "source": "https://www.nexusmods.com/skyrim/mods/26693"
+  },
+  {
+    "name": "Go On Ahead (NorthHare)",
+    "plugins": [],
+    "dlls": [],
+    "severity": "info",
+    "note": "Sends followers to wait in town taverns. Works alongside a framework; no plugin named.",
+    "verified": false,
+    "source": "https://www.nexusmods.com/skyrimspecialedition/mods/4779"
+  },
+  {
+    "name": "Follow the Leader (NFF add-on, TheZacVirus)",
+    "plugins": [],
+    "dlls": [],
+    "severity": "info",
+    "note": "Add-on for Nether's Follower Framework. Page says plugin is ESPFE, no filename given.",
+    "verified": false,
+    "source": "https://www.nexusmods.com/skyrimspecialedition/mods/58839"
+  },
+  {
+    "name": "Nether's Satyresses",
+    "plugins": ["NWS_Satyress.esp"],
+    "dlls": [],
+    "severity": "info",
+    "note": "Follower set for the Nether framework ecosystem. Plugin name confirmed on page.",
+    "verified": true,
+    "source": "https://www.nexusmods.com/skyrimspecialedition/mods/91524?tab=docs"
+  },
+  {
+    "name": "NFF Ignore Token (SPID distribution)",
+    "plugins": [],
+    "dlls": [],
+    "severity": "info",
+    "note": "SPID token that stops NFF from importing custom followers. Relevant to recruitment. No plugin named.",
+    "verified": false,
+    "source": "https://www.nexusmods.com/skyrimspecialedition/mods/82945"
+  },
+  {
+    "name": "Requiem NFF follower patch",
+    "plugins": [],
+    "dlls": [],
+    "severity": "info",
+    "note": "Lets Requiem follower features recognise NFF extra-slot followers. No plugin named.",
+    "verified": false,
+    "source": "https://nexusmods.com/skyrim/mods/108283"
+  },
+  {
+    "name": "Followers As Companions (IsharaMeradin)",
+    "plugins": ["FollowerAsCompanion.esp"],
+    "dlls": [],
+    "severity": "info",
+    "note": "Makes followers usable as companions. Plugin name confirmed on page.",
+    "verified": true,
+    "source": "https://www.nexusmods.com/skyrimspecialedition/mods/27010/?tab=docs"
+  },
+  {
+    "name": "Follower and Hero Enrichment Project",
+    "plugins": ["FollowerEnrichmentProject.esp", "FollowerEnrichmentProject_DISTR.esp"],
+    "dlls": [],
+    "severity": "info",
+    "note": "Perks, gear and level caps for followers. Plugins confirmed; no interaction with recruitment expected.",
+    "verified": true,
+    "source": "https://www.nexusmods.com/skyrimspecialedition/mods/88270"
+  },
+  {
+    "name": "SOSVoices",
+    "plugins": ["SOSVoices.esl", "SOSVoices.esm"],
+    "dlls": [],
+    "severity": "info",
+    "note": "AI-voiced follower voicetypes with vanilla dialogue support. Plugins confirmed on page.",
+    "verified": true,
+    "source": "https://www.nexusmods.com/skyrimspecialedition/mods/92904"
+  }
+]

@@ -1,0 +1,45 @@
+Slop Follower Framework (SFF) - third-party notices
+Build: Skyrim 1.7.x
+
+SFF.dll contains code from the components below. Each one's licence text is in this
+folder, and each licence allows this use.
+
+Component                         Licence            Used for                    Licence file
+--------------------------------  -----------------  --------------------------  ----------------------------------------------
+CommonLibSSE-NG 16.10.0           GPL-3.0-or-later,  Game structures and engine  CommonLibSSE-NG-16.10-COPYING-GPL-3.0.txt
+(alandtse fork; CommonLibSSE by   with modding       calls (statically linked)   CommonLibSSE-NG-16.10-EXCEPTIONS.md
+Ryan McKenzie, CharmedBaryon)     exceptions                                     CommonLibSSE-NG-16.10-LICENSE-MIT.txt (original
+                                                                                 MIT licence of the earlier code, for attribution)
+spdlog 1.14.1 (Gabi Melman)       MIT                Logging (statically linked) spdlog-LICENSE.txt
+{fmt} 10.2.1 (Victor Zverovich)   MIT                Text formatting (static)    fmt-LICENSE.txt
+rapidcsv 8.82 (Kristofer          BSD-3-Clause       Used by CommonLibSSE-NG     rapidcsv-LICENSE.txt
+Berggren)
+DirectXTK jun2024, DirectXMath    MIT                Required by CommonLibSSE-NG DirectXTK-LICENSE.txt, DirectXMath-LICENSE.txt
+feb2024 (Microsoft)                                  16.10
+SKSE Menu Framework API header    MIT                Calls into SKSE Menu        SKSEMenuFramework-LICENSE.txt
+(Thiago099)                                          Framework (header-only)
+Dear ImGui (Omar Cornut)          MIT                API mirrored by the header  DearImGui-LICENSE.txt
+
+LICENCE OF THIS BUILD: this DLL is linked with CommonLibSSE-NG 16.10, which is
+GPL-3.0-or-later, so this build of SFF as a whole is distributed under the GNU General
+Public License version 3, or (at your option) any later version. See
+SFF-1.7-LICENSE.txt. MIT and BSD-3-Clause are compatible with the GPL.
+
+CORRESPONDING SOURCE: "SFF-<version>-1.7-source.zip", offered next to this download.
+It contains:
+- SFF's complete source and build scripts (build17.bat, CMakeLists.txt,
+  CMakePresets.json, vcpkg.json)
+- CommonLibSSE-NG 16.10.0 (extern/clib17.zip)
+- the source of every statically linked library at the exact version used
+  (extern/thirdparty-src/)
+Those libraries were built through vcpkg (baseline 1dc5ee30eb1032221d29f281f4a94b73f06b4284,
+triplet x64-windows-static-md). vcpkg may apply its own small build patches to them.
+
+Not included in this download, but needed when you play (install them separately):
+SKSE64 (SKSE team), Address Library for SKSE Plugins (meh321), PapyrusUtil SE
+(exiledviper, meh321), SKSE Menu Framework (Thiago099). Use versions that support 1.7.x.
+
+Game data: SFF.esp depends on Skyrim.esm and reuses vanilla records by reference.
+Its riding follow package is a copy of the vanilla PlayerFollowerPackage with one
+setting changed. No Bethesda files are included. The Elder Scrolls V: Skyrim is (c)
+Bethesda Softworks LLC, a ZeniMax Media company.

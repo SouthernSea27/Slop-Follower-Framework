@@ -1,0 +1,52 @@
+# Slop Follower Framework (SFF)
+
+A lightweight multi-follower framework for Skyrim SE/AE. An SKSE plugin does the logic, a tiny ESL-flagged plugin provides the dialogue and power, and the UI runs in SKSE Menu Framework.
+
+## Requirements
+- SKSE64 and Address Library for SKSE Plugins
+- PapyrusUtil SE/AE, which provides the follow, wait and horse package overrides
+- SKSE Menu Framework, which provides all of SFF's windows
+
+`SFF-<version>.zip` is for SE 1.5.97 and AE 1.6.x, and `SFF-<version>-1.7.zip` is for 1.7.x. See CREDITS.md for authors and credits.
+
+## Install
+Install `SFF-<version>.zip` with MO2, then enable `SFF.esp`, which is ESL-flagged so it doesn't take a load-order slot. Settings live in `SKSE/Plugins/SFF.ini` inside the mod folder and are edited in-game.
+
+## Features
+| Area | What it does |
+|---|---|
+| Roster | Up to 100 followers (10 by default, set in Settings) |
+| Recruiting | Vanilla "Follow me" works as usual, including paid hirelings and Dynamic Mercenary Fees. SFF then takes over the follower and frees the vanilla slot. |
+| Activation menu | Press E on a follower for an EFF-style menu: Talk (vanilla dialogue), Wait/Follow, Inventory, Manage, Uniform, Part ways. Sneak + E keeps vanilla behaviour. Styles: menu framework window or SkyUI look (keyboard: Up/Down, E/Enter, Tab/Esc). Can be turned off |
+| Commands | SFF adds no dialogue of its own. The vanilla follower lines (wait, follow, trade, part ways) work for SFF followers |
+| Combat | Per follower, set separately: Aggression (Unaggressive to Frenzied), Confidence (Cowardly to Foolhardy) and Combat style (Archer, Mage, Warrior, Knight, Barbarian, Dual wielder, Spellsword, Two-hander, Assassin, Thief, Brawler, Conjurer, Staff mage, Warlock - vanilla combat styles). Each can stay on NPC default |
+| Movement | Per follower: speed %, and a "stay within" leash that triggers catch-up. Global: follower spacing (GMST), catch-up speed, teleport stragglers |
+| Home | Per follower: set their home where you stand (or keep their own). Dismissed followers go there and stay around it. Copy a home to all followers or to the ones you tick |
+| Equipment | Open their inventory. "Wear only gear I give them" removes the default outfit. Automatic weapon recharge from their own filled soul gems, never Azura's/Black Star |
+| Potions | In combat, followers drink restore health/magicka/stamina potions from their own inventory when below a threshold, and fortify potions that suit their weapons, spells and armour (one at a time, never stacking the same effect). Both toggleable |
+| Optional tab | Stat editor on each follower page (attributes, regeneration, resistances, combat values, carry weight, skills); HUD widgets per follower cloned from your HUD's own bars: drag/resize them in "Edit HUD layout" (they snap to screen edges and each other), background opacity, optional auto-hide that brings a widget back when health/magicka/stamina change, optional extra lines (wage, resistances, home), show/hide hotkey (X by default); follower horses (give them one of your horses or buy a plain one, they ride when you ride); and a "Stop combat" button in the call followers menu (strong calm for infighting) |
+| Summon | Call Followers lesser power and/or a Conjuration spell (each toggleable), a hotkey, a picker, and per-follower or all buttons |
+| Training | You train with followers who are better than you (gold, optional vanilla 5/level limit). You teach them skills (permanent +1, limited per level). You teach them spells you know (optionally requires their skill level) |
+| Salary | Optional periodic wage (base + per level, or a custom wage per follower). Scope can be all, hirelings or non-hirelings. They can leave after missed payments |
+| Conflicts | The Conflicts tab lists missing requirements, known follower frameworks (EFF, NFF, AFT/iAFT, UFO, FLP, kuertee, NPC Party…), and any plugin that edits the vanilla follower quest, topics, factions or follow packages |
+
+Hotkeys: F7 opens the window by default. Summon all is unbound by default. Both can be rebound in Settings.
+
+## How it works (short)
+- Followers get the vanilla `PlayerFollowerPackage` (and a sandbox package while waiting) as PapyrusUtil package overrides. They are also given CurrentFollowerFaction and the teammate flag, so other mods still see them as followers.
+- Every second the plugin checks the vanilla `DialogueFollower` Follower alias. If someone was recruited there, they're added to the roster and the alias is cleared, so `PlayerFollowerCount` drops back to 0.
+- Dialogue actions are caught with the topic-info event. SFF's dialogue has no Papyrus fragments, so there are no scripts to compile.
+
+## Building
+Run `build.bat` on the VM. It configures into `C:\dev\_build\SFF`, builds RelWithDebInfo, copies the DLL into `dist\SKSE\Plugins`, and zips `dist` into `SFF-<version>.zip` (version from `version.txt`; it refuses to overwrite an existing archive, so bump the version first). `tools/gen_esp.py` regenerates `dist/SFF.esp` and `dist/Seq/SFF.seq`; `tools/dump_esp.py` verifies them.
+
+Run `build17.bat` for the Skyrim 1.7.x build. It unpacks `extern/clib17.zip` (alandtse CommonLibSSE-NG 16.10) into `extern/clib17`, configures into `C:\dev\_build\SFF17`, and writes `SFF-<version>-1.7.zip` and `SFF-<version>-1.7-source.zip`. Its log is `build17.log`.
+
+## Status
+Tested in game on AE 1.6.x. The 1.7.x build compiles from the same code but hasn't been tested in game yet.
+
+Not included: per-follower *exact* follow distance. Vanilla follow packages have a fixed radius. SFF uses the global spacing GMST plus a per-follower catch-up leash.
+
+## Credits
+
+See CREDITS.md.

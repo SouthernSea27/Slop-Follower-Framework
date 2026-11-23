@@ -1,0 +1,19 @@
+{
+  "name": "sff",
+  "version-string": "0.1.0",
+  "dependencies": [
+    "spdlog",
+    "rapidcsv",
+    "fmt"
+  ],
+  "builtin-baseline": "1dc5ee30eb1032221d29f281f4a94b73f06b4284",
+  "features": {
+    "clib17": {
+      "description": "Dependencies of alandtse CommonLibSSE-NG 16.10 (1.7.x build)",
+      "dependencies": [
+        "directxtk",
+        "directxmath"
+      ]
+    }
+  }
+}
