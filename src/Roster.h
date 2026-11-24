@@ -24,6 +24,10 @@ namespace SFF
 		bool         outfitLocked{ false };
 		bool         recharge{ true };
 		std::int32_t wage{ -1 };             // -1 = automatic
+		std::int32_t essentialMode{ 0 };     // EssentialFollowerNames (0 = use global)
+		std::int32_t friendlyFireMode{ 0 };  // FriendlyFireFollowerNames (0 = use global)
+		bool         insideFirst{ false };   // interior limit: goes inside before the others
+		bool         heldOutside{ false };   // interior limit: waiting outside for you
 
 		// Bookkeeping
 		bool          fromVanilla{ false };
@@ -48,6 +52,7 @@ namespace SFF
 
 		// Runtime only (not saved)
 		bool  boosted{ false };
+		bool  yielded{ false };       // another mod is steering them (compatibility option)
 		float distance{ 0.0f };
 		std::uint16_t level{ 0 };
 		bool  loaded{ false };
@@ -88,6 +93,7 @@ namespace SFF
 		void Update();                       // 1 Hz tick
 		void OnDeath(RE::Actor* a_actor);
 		void ReapplyAll();                   // after load
+		void OnPlayerCellChange(bool a_interior);  // interior follower limit
 		void AdoptVanillaFollower();         // checks DialogueFollower's FollowerAlias
 
 		// --- Any thread (lock first) ----------------------------------------
@@ -110,6 +116,7 @@ namespace SFF
 		void RestoreOriginals(Follower& a_f, RE::Actor* a_actor);
 		void ApplyPackages(Follower& a_f, RE::Actor* a_actor);
 		void ClearPackages(RE::Actor* a_actor);
+		bool SteeredByOtherMod(RE::Actor* a_actor) const;
 		void SetSpeed(RE::Actor* a_actor, float a_speedMult);
 		void TickMovement(Follower& a_f, RE::Actor* a_actor, RE::PlayerCharacter* a_player);
 		void TeleportBehind(RE::Actor* a_actor, RE::PlayerCharacter* a_player);

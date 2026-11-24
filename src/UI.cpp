@@ -378,6 +378,8 @@ namespace SFF::UI
 		{
 			if (f.inCombat) { a_col = kRed; return "In combat"; }
 			if (f.waiting) { a_col = kYellow; return "Waiting"; }
+			if (f.heldOutside) { a_col = kYellow; return "Waiting outside"; }
+			if (f.yielded) { a_col = kBlue; return "Steered by another mod"; }
 			if (!f.loaded) { a_col = kGrey; return "Elsewhere"; }
 			a_col = kGreen;
 			return f.boosted ? "Catching up" : "Following";
@@ -453,6 +455,32 @@ namespace SFF::UI
 				}
 				HelpMarker("When farther than this, they speed up to catch you. 0 uses the global catch-up distance.\n"
 				           "How closely the group trails you is the global Follower spacing setting.");
+				if (cfg.interiorLimit) {
+					bool first = f.insideFirst;
+					if (ImGuiMCP::Checkbox("Goes inside first", &first)) {
+						Edit(ref, [first](Follower& x) { x.insideFirst = first; });
+					}
+					HelpMarker("Interior limit (Optional tab): followers marked here come inside before the others.");
+				}
+			}
+
+			if (ImGuiMCP::CollapsingHeader("Protection")) {
+				int ess = f.essentialMode;
+				ImGuiMCP::SetNextItemWidth(260.0f);
+				if (ImGuiMCP::Combo("Essential status", &ess, EssentialFollowerNames, static_cast<int>(std::size(EssentialFollowerNames)), -1)) {
+					Edit(ref, [ess](Follower& x) { x.essentialMode = ess; });
+				}
+				HelpMarker("Essential: can't die, only goes down for a moment.\nProtected: only you can kill them.\n"
+				           "Mortal: can die (characters a quest needs may still be kept alive by that quest).\n"
+				           "NPC default: leaves it as the game set it. Undone when they leave your group.");
+				if (cfg.friendlyFire) {
+					int ff = f.friendlyFireMode;
+					ImGuiMCP::SetNextItemWidth(260.0f);
+					if (ImGuiMCP::Combo("Friendly fire", &ff, FriendlyFireFollowerNames, static_cast<int>(std::size(FriendlyFireFollowerNames)), -1)) {
+						Edit(ref, [ff](Follower& x) { x.friendlyFireMode = ff; });
+					}
+					HelpMarker("Immune: your attacks and spells, and your other followers', don't hurt them.");
+				}
 			}
 
 			if (ImGuiMCP::CollapsingHeader("Equipment", ImGuiTreeNodeFlags_DefaultOpen)) {
@@ -844,6 +872,30 @@ namespace SFF::UI
 				"Adds a Horse section to each follower's page: give them one of your horses or buy them one. "
 				"They mount it when you ride and get off when you do; the horse stays where it was left and is brought to them when you mount up outdoors.");
 
+			ImGuiMCP::SeparatorText("Compatibility");
+			if (Check("Step aside for Walk With Me and similar mods", &c.compatOtherMods,
+				"While another mod steers a follower with its own AI (Walk With Me, Followers as Companions and the like), "
+				"SFF removes its follow behaviour from them and doesn't speed them up, teleport them or put its behaviour back. "
+				"It takes over again when that mod lets go.")) {
+				Task([]() { Roster::Get().ReapplyAll(); });
+			}
+
+			ImGuiMCP::SeparatorText("Friendly fire");
+			Check("Friendly fire protection", &c.friendlyFire,
+				"Your weapons and spells, and your followers', don't hurt followers who are immune. "
+				"Who is immune is set on the Settings tab, and per follower in their Protection section.");
+
+			ImGuiMCP::SeparatorText("Interiors (experimental)");
+			if (Check("Limit how many followers come inside", &c.interiorLimit,
+				"When you enter an interior, only the first followers come in; the rest wait outside the door and rejoin you when you come back out. "
+				"Mark followers with \"Goes inside first\" on their page to choose who comes in.")) {
+				if (!c.interiorLimit) Task([]() { Roster::Get().OnPlayerCellChange(false); });
+			}
+			ImGuiMCP::BeginDisabled(!c.interiorLimit);
+			ImGuiMCP::SetNextItemWidth(200.0f);
+			if (ImGuiMCP::SliderInt("Followers who come inside", &c.interiorFollowers, 0, 20, "%d", 0)) SettingsChanged();
+			ImGuiMCP::EndDisabled();
+
 			ImGuiMCP::SeparatorText("Call followers menu");
 			Check("\"Stop combat\" button", &c.stopCombatButton,
 				"Works like a strong calm spell: ends combat for your followers and for everyone fighting you or them, "
@@ -938,10 +990,25 @@ namespace SFF::UI
 			ImGuiMCP::SetNextItemWidth(200.0f);
 			if (ImGuiMCP::SliderFloat("Catch-up speed", &c.catchUpSpeedMult, 1.1f, 3.0f, "x%.1f", 0)) SettingsChanged();
 			ImGuiMCP::EndDisabled();
+			if (Check("Wander when you stand still", &c.idleSandbox,
+				"Off: followers stay put next to you instead of wandering off to sit or look around while you're idle. "
+				"Waiting followers still relax where you left them.")) {
+				Task([]() { Roster::Get().ReapplyAll(); });
+			}
 			Check("Teleport stragglers", &c.autoTeleport, "Followers who are very far away, or stuck in another cell, are moved to you (never during combat).");
 			ImGuiMCP::BeginDisabled(!c.autoTeleport);
 			ImGuiMCP::SetNextItemWidth(200.0f);
 			if (ImGuiMCP::SliderFloat("Teleport distance", &c.teleportDistance, 1024.0f, 16384.0f, "%.0f", 0)) SettingsChanged();
+			ImGuiMCP::EndDisabled();
+
+			ImGuiMCP::SeparatorText("Protection");
+			ImGuiMCP::SetNextItemWidth(200.0f);
+			if (ImGuiMCP::Combo("Essential status", &c.essentialStatus, EssentialNames, static_cast<int>(std::size(EssentialNames)), -1)) SettingsChanged();
+			HelpMarker("For all followers, unless set on their own page.\nEssential: can't die. Protected: only you can kill them. "
+			           "Mortal: can die. NPC default: leaves it as the game set it.");
+			ImGuiMCP::BeginDisabled(!c.friendlyFire);
+			Check("Followers are immune to friendly fire", &c.friendlyFireImmune,
+				"Needs Friendly fire protection on the Optional tab. Can be changed per follower on their page.");
 			ImGuiMCP::EndDisabled();
 
 			ImGuiMCP::SeparatorText("Summoning");

@@ -20,6 +20,7 @@
 #include <string>
 #include <thread>
 #include <unordered_map>
+#include <shared_mutex>
 #include <unordered_set>
 #include <vector>
 

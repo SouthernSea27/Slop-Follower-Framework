@@ -66,6 +66,11 @@ namespace SFF
 	};
 	static_assert(std::size(NoteKeys) == static_cast<std::size_t>(Note::kTotal) && std::size(NoteLabels) == static_cast<std::size_t>(Note::kTotal));
 
+	// Essential/protected status. Per follower, index 0 means "use the global setting".
+	inline constexpr const char* EssentialNames[] = { "NPC default", "Essential", "Protected", "Mortal" };
+	inline constexpr const char* EssentialFollowerNames[] = { "Use global setting", "NPC default", "Essential", "Protected", "Mortal" };
+	inline constexpr const char* FriendlyFireFollowerNames[] = { "Use global setting", "Immune", "Not immune" };
+
 	enum class SalaryScope : std::int32_t
 	{
 		kAll = 0,
@@ -95,6 +100,11 @@ namespace SFF
 		float        catchUpSpeedMult{ 1.6f };
 		bool         autoTeleport{ true };
 		float        teleportDistance{ 4096.0f };
+		bool         idleSandbox{ true };        // wander around while you stand still (off: they stay put)
+
+		// Protection
+		std::int32_t essentialStatus{ 0 };       // EssentialNames
+		bool         friendlyFireImmune{ true }; // default for followers (needs the optional friendly fire feature)
 
 		// Summon
 		bool         grantSummonPower{ true };
@@ -158,6 +168,10 @@ namespace SFF
 		bool         hudShowResists{ false };
 		bool         hudShowHome{ false };
 		bool         followerHorses{ false };     // followers ride their own horses
+		bool         compatOtherMods{ false };    // step aside when another mod steers a follower (Walk With Me etc.)
+		bool         friendlyFire{ false };       // friendly fire protection
+		bool         interiorLimit{ false };      // experimental: only some followers go into interiors
+		std::int32_t interiorFollowers{ 2 };      // how many come inside
 
 		// Salary
 		bool         salary{ false };

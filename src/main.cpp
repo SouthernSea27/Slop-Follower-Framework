@@ -3,6 +3,7 @@
 #include "Events.h"
 #include "Forms.h"
 #include "Hooks.h"
+#include "Protection.h"
 #include "Roster.h"
 #include "UI.h"
 #include "Uniform.h"
@@ -11,7 +12,7 @@ namespace
 {
 	constexpr std::uint32_t kSerializationID = 'SFFW';
 	constexpr std::uint32_t kRosterRecord = 'ROST';
-	constexpr std::uint32_t kRosterVersion = 6;
+	constexpr std::uint32_t kRosterVersion = 7;
 	constexpr std::uint32_t kUniformRecord = 'UNIF';
 
 	std::atomic<bool> g_inGame{ false };
@@ -108,6 +109,7 @@ namespace
 	void OnRevert(SKSE::SerializationInterface*)
 	{
 		SFF::Roster::Get().Revert();
+		SFF::Events::ResetCellTracking();
 		SFF::Uniform::Revert();
 	}
 }
@@ -130,6 +132,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 	SKSE::Init(a_skse);
 	logger::info("Slop Follower Framework {} loading", SFF_VERSION_STRING);
 	SFF::Hooks::Install();
+	SFF::Protection::Install();
 
 	SKSE::GetMessagingInterface()->RegisterListener(OnMessage);
 

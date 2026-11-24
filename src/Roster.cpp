@@ -1,4 +1,5 @@
 #include "Potions.h"
+#include "Protection.h"
 #include "Horses.h"
 #include "Roster.h"
 #include "Forms.h"
@@ -145,6 +146,15 @@ namespace SFF
 	{
 		auto& forms = Forms::Get();
 		if (!forms.followPackage) return;
+		const bool wait = a_f.waiting || a_f.heldOutside;
+		if (a_f.yielded) {
+			// Another mod is steering them (compatibility option): SFF's packages stay off.
+			if (forms.followPackage) Papyrus::CallStatic("ActorUtil", "RemovePackageOverride", a_actor, forms.followPackage);
+			if (forms.followRidingPackage) Papyrus::CallStatic("ActorUtil", "RemovePackageOverride", a_actor, forms.followRidingPackage);
+			if (forms.sandboxPackage) Papyrus::CallStatic("ActorUtil", "RemovePackageOverride", a_actor, forms.sandboxPackage);
+			Native::EvaluateSoon(a_actor->GetFormID());
+			return;
+		}
 		// While you ride, followers with a horse (horses option on) use SFF's copy of the
 		// follow behaviour that has riding switched on; otherwise the vanilla one, which
 		// makes them get off when you do.
@@ -153,7 +163,7 @@ namespace SFF
 		auto* other = follow == forms.followPackage ? forms.followRidingPackage : forms.followPackage;
 		if (other) Papyrus::CallStatic("ActorUtil", "RemovePackageOverride", a_actor, other);
 		Papyrus::CallStatic("ActorUtil", "AddPackageOverride", a_actor, follow, kFollowPriority, 0);
-		if (a_f.waiting && forms.sandboxPackage) {
+		if (wait && forms.sandboxPackage) {
 			Papyrus::CallStatic("ActorUtil", "RemovePackageOverride", a_actor, forms.sandboxPackage);
 			Papyrus::CallStatic("ActorUtil", "AddPackageOverride", a_actor, forms.sandboxPackage, kWaitPriority, 0);
 		} else if (forms.sandboxPackage) {
@@ -161,10 +171,24 @@ namespace SFF
 			// No idle fallback while you ride: sandboxing makes a mounted follower get off
 			// their horse every time you stop.
 			const bool riding = Config().followerHorses && Horses::Riding();
-			if (!riding) Papyrus::CallStatic("ActorUtil", "AddPackageOverride", a_actor, forms.sandboxPackage, kIdleFallbackPriority, 0);
+			if (!riding && Config().idleSandbox) Papyrus::CallStatic("ActorUtil", "AddPackageOverride", a_actor, forms.sandboxPackage, kIdleFallbackPriority, 0);
 		}
-		a_actor->AsActorValueOwner()->SetActorValue(AV::kWaitingForPlayer, a_f.waiting ? 1.0f : 0.0f);
+		a_actor->AsActorValueOwner()->SetActorValue(AV::kWaitingForPlayer, wait ? 1.0f : 0.0f);
 		Native::EvaluateSoon(a_actor->GetFormID());
+	}
+
+	bool Roster::SteeredByOtherMod(RE::Actor* a_actor) const
+	{
+		// Mods like Walk With Me put the follower in one of their quest aliases with its own
+		// AI packages. SFF's package override would win over those, so it steps aside.
+		auto* extra = a_actor ? a_actor->extraList.GetByType<RE::ExtraAliasInstanceArray>() : nullptr;
+		if (!extra) return false;
+		auto& forms = Forms::Get();
+		for (auto* data : extra->aliases) {
+			if (!data || !data->quest || data->quest == forms.dialogueFollower || data->quest == forms.dialogueQuest) continue;
+			if (data->instancedPackages && !data->instancedPackages->empty()) return true;
+		}
+		return false;
 	}
 
 	void Roster::ClearPackages(RE::Actor* a_actor)
@@ -294,6 +318,7 @@ namespace SFF
 
 		ClearPackages(actor);
 		RestoreOriginals(f, actor);
+		Protection::Restore(actor);
 		Native::SetFactionRank(actor, forms.managedFaction, -1);
 		Native::SetFactionRank(actor, forms.currentFollowerFaction, -1);  // vanilla "former follower" rank
 		if (forms.currentHireling && actor->IsInFaction(forms.currentHireling)) Native::SetFactionRank(actor, forms.currentHireling, -1);
@@ -323,6 +348,7 @@ namespace SFF
 		Native::SetFactionRank(a_actor, forms.currentFollowerFaction, -1);
 		Native::SetTeammate(a_actor, false);
 		ClearPackages(a_actor);
+		Protection::Restore(a_actor);
 		Horses::Release(*it);
 		list_.erase(it);
 		Notify(Note::kDeath, fmt::format("{} has died.", name));
@@ -338,6 +364,7 @@ namespace SFF
 		auto* actor = f->Actor();
 		if (!actor) return;
 		f->waiting = a_wait;
+		if (!a_wait) f->heldOutside = false;
 		ApplyPackages(*f, actor);
 		Horses::Refresh(*f);
 	}
@@ -348,6 +375,7 @@ namespace SFF
 		for (auto& f : list_) {
 			if (auto* a = f.Actor()) {
 				f.waiting = a_wait;
+				if (!a_wait) f.heldOutside = false;
 				ApplyPackages(f, a);
 				Horses::Refresh(f);
 			}
@@ -362,8 +390,9 @@ namespace SFF
 		if (!f || !player) return;
 		auto* actor = f->Actor();
 		if (!actor || actor->IsDead()) return;
-		if (f->waiting) {
+		if (f->waiting || f->heldOutside) {
 			f->waiting = false;
+			f->heldOutside = false;
 			ApplyPackages(*f, actor);
 		}
 		TeleportBehind(actor, player);
@@ -379,8 +408,9 @@ namespace SFF
 			if (f.waiting && !Config().summonIncludesWaiting) continue;
 			auto* actor = f.Actor();
 			if (!actor || actor->IsDead()) continue;
-			if (f.waiting) {
+			if (f.waiting || f.heldOutside) {
 				f.waiting = false;
+				f.heldOutside = false;
 				ApplyPackages(f, actor);
 			}
 			TeleportBehind(actor, player);
@@ -467,7 +497,23 @@ namespace SFF
 	void Roster::TickMovement(Follower& a_f, RE::Actor* a_actor, RE::PlayerCharacter* a_player)
 	{
 		const auto& cfg = Config();
-		if (a_f.waiting) {
+		// Compatibility: while another mod steers them, SFF doesn't move, boost or teleport them.
+		const bool steered = cfg.compatOtherMods && SteeredByOtherMod(a_actor);
+		if (steered != a_f.yielded) {
+			a_f.yielded = steered;
+			logger::info("{}: {}", a_f.name, steered ? "another mod is steering them, SFF steps aside" : "back under SFF");
+			ApplyPackages(a_f, a_actor);
+		}
+		if (steered) {
+			if (a_f.boosted) {
+				a_f.boosted = false;
+				SetSpeed(a_actor, a_f.origSpeedMult * a_f.speedPct / 100.0f);
+			}
+			a_f.strandedTicks = 0;
+			a_f.offPackageTicks = 0;
+			return;
+		}
+		if (a_f.waiting || a_f.heldOutside) {
 			if (a_f.boosted) {
 				a_f.boosted = false;
 				SetSpeed(a_actor, a_f.origSpeedMult * a_f.speedPct / 100.0f);
@@ -508,7 +554,8 @@ namespace SFF
 
 		// Watchdog: if a loaded, idle follower isn't running the follow package, put it back.
 		auto& forms = Forms::Get();
-		if (forms.followPackage && a_f.loaded && sameSpace && !combat && a_f.distance > 512.0f) {
+		// (Off with the compatibility option: other mods may steer followers with their own overrides.)
+		if (forms.followPackage && !cfg.compatOtherMods && a_f.loaded && sameSpace && !combat && a_f.distance > 512.0f) {
 			auto* pkg = a_actor->GetCurrentPackage();
 			if (pkg != forms.followPackage && (!forms.followRidingPackage || pkg != forms.followRidingPackage)) {  // waiting followers return earlier
 				if (++a_f.offPackageTicks >= 3 && tick_ - a_f.lastPackageFix >= 30) {
@@ -693,12 +740,53 @@ namespace SFF
 			f.distance = f.loaded ? ppos.GetDistance(actor->GetPosition()) : 1.0e9f;
 			f.homeName = HomeName(f.home, actor);
 
+			if (f.heldOutside && !Config().interiorLimit) {
+				f.heldOutside = false;
+				ApplyPackages(f, actor);
+			}
+			Protection::Tick(f, actor);
 			TickMovement(f, actor, player);
 			if (f.loaded && tick_ % 5 == 0) TickRecharge(f, actor);
 			if (f.loaded) Potions::Tick(f, actor);
 			Horses::Tick(f, actor, player);
 			if (tick_ % 10 == 0) TickSalary(f, actor, now);
 		}
+		Protection::Publish(list_);
+	}
+
+	void Roster::OnPlayerCellChange(bool a_interior)
+	{
+		std::scoped_lock l(lock_);
+		const auto& cfg = Config();
+		if (!a_interior || !cfg.interiorLimit) {
+			// Back outside (or the option is off): everyone waiting at the door rejoins you.
+			for (auto& f : list_) {
+				if (!f.heldOutside) continue;
+				f.heldOutside = false;
+				if (auto* a = f.Actor()) ApplyPackages(f, a);
+			}
+			return;
+		}
+		// Going inside: only the first N followers (those marked "goes inside first", then
+		// roster order) come along; the rest wait where they are, outside the door.
+		std::vector<Follower*> coming;
+		for (auto& f : list_) {
+			if (!f.waiting && !f.heldOutside && f.Actor()) coming.push_back(&f);
+		}
+		const auto limit = static_cast<std::size_t>(std::max(0, cfg.interiorFollowers));
+		if (coming.size() <= limit) return;
+		std::stable_sort(coming.begin(), coming.end(), [](const Follower* a, const Follower* b) { return a->insideFirst && !b->insideFirst; });
+		std::vector<std::string> names;
+		for (std::size_t i = limit; i < coming.size(); ++i) {
+			auto& f = *coming[i];
+			f.heldOutside = true;
+			if (auto* a = f.Actor()) ApplyPackages(f, a);
+			names.push_back(f.name);
+		}
+		std::string who = names.front();
+		if (names.size() == 2) who += " and " + names[1];
+		else if (names.size() > 2) who += fmt::format(" and {} others", names.size() - 1);
+		Notify(Note::kRoster, fmt::format("{} {} outside.", who, names.size() == 1 ? "waits" : "wait"));
 	}
 
 	std::string HomeName(RE::FormID a_home, RE::Actor* a_actor)
@@ -870,6 +958,10 @@ namespace SFF
 			W(a, f.hudW);
 			W(a, f.horse);
 			W(a, f.home);
+			W(a, f.essentialMode);
+			W(a, f.friendlyFireMode);
+			W(a, f.insideFirst);
+			W(a, f.heldOutside);
 		}
 	}
 
@@ -877,7 +969,7 @@ namespace SFF
 	{
 		std::scoped_lock l(lock_);
 		list_.clear();
-		if (a_version < 1 || a_version > 6) {
+		if (a_version < 1 || a_version > 7) {
 			logger::warn("Unknown roster record version {}", a_version);
 			return;
 		}
@@ -929,6 +1021,14 @@ namespace SFF
 				if (a_version >= 6) {
 					R(a, f.home);
 					if (f.home && !a->ResolveFormID(f.home, f.home)) f.home = 0;
+				}
+				if (a_version >= 7) {
+					R(a, f.essentialMode);
+					R(a, f.friendlyFireMode);
+					R(a, f.insideFirst);
+					R(a, f.heldOutside);
+					f.essentialMode = std::clamp(f.essentialMode, 0, static_cast<std::int32_t>(std::size(EssentialFollowerNames)) - 1);
+					f.friendlyFireMode = std::clamp(f.friendlyFireMode, 0, static_cast<std::int32_t>(std::size(FriendlyFireFollowerNames)) - 1);
 				}
 			} else {
 				// Old single "Behaviour" preset -> separate settings

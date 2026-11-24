@@ -91,6 +91,15 @@ namespace SFF
 
 		Get(kv, "Movement.FollowerSpacing", followerSpacing);
 		Get(kv, "Movement.CatchUp", catchUp);
+		Get(kv, "Movement.IdleSandbox", idleSandbox);
+		Get(kv, "Protection.EssentialStatus", essentialStatus);
+		Get(kv, "Protection.FriendlyFireImmune", friendlyFireImmune);
+		Get(kv, "Optional.CompatOtherMods", compatOtherMods);
+		Get(kv, "Optional.FriendlyFire", friendlyFire);
+		Get(kv, "Optional.InteriorLimit", interiorLimit);
+		Get(kv, "Optional.InteriorFollowers", interiorFollowers);
+		essentialStatus = std::clamp(essentialStatus, 0, static_cast<std::int32_t>(std::size(EssentialNames)) - 1);
+		interiorFollowers = std::clamp(interiorFollowers, 0, 99);
 		Get(kv, "Movement.CatchUpDistance", catchUpDistance);
 		Get(kv, "Movement.CatchUpSpeedMult", catchUpSpeedMult);
 		Get(kv, "Movement.AutoTeleport", autoTeleport);
@@ -206,7 +215,11 @@ namespace SFF
 		  << "CatchUpDistance=" << catchUpDistance << "\n"
 		  << "CatchUpSpeedMult=" << catchUpSpeedMult << "\n"
 		  << "AutoTeleport=" << b(autoTeleport) << "\n"
-		  << "TeleportDistance=" << teleportDistance << "\n\n";
+		  << "TeleportDistance=" << teleportDistance << "\n"
+		  << "IdleSandbox=" << b(idleSandbox) << " ; wander while you stand still\n\n";
+		o << "[Protection]\n"
+		  << "EssentialStatus=" << essentialStatus << " ; 0 NPC default, 1 essential, 2 protected, 3 mortal\n"
+		  << "FriendlyFireImmune=" << b(friendlyFireImmune) << " ; default, needs Optional.FriendlyFire\n\n";
 		o << "[Summon]\n"
 		  << "GrantPower=" << b(grantSummonPower) << "\n"
 		  << "GrantSpell=" << b(grantSummonSpell) << "\n"
@@ -264,7 +277,11 @@ namespace SFF
 		  << "HudShowSalary=" << b(hudShowSalary) << "\n"
 		  << "HudShowResistances=" << b(hudShowResists) << "\n"
 		  << "HudShowHome=" << b(hudShowHome) << "\n"
-		  << "FollowerHorses=" << b(followerHorses) << "\n\n";
+		  << "FollowerHorses=" << b(followerHorses) << "\n"
+		  << "CompatOtherMods=" << b(compatOtherMods) << " ; step aside for Walk With Me and similar mods\n"
+		  << "FriendlyFire=" << b(friendlyFire) << " ; friendly fire protection\n"
+		  << "InteriorLimit=" << b(interiorLimit) << " ; experimental\n"
+		  << "InteriorFollowers=" << interiorFollowers << "\n\n";
 		o << "[Salary]\n"
 		  << "Enabled=" << b(salary) << "\n"
 		  << "Scope=" << static_cast<std::int32_t>(salaryScope) << " ; 0 all, 1 hirelings only, 2 non-hirelings\n"

@@ -8,6 +8,8 @@ namespace SFF::Events
 {
 	namespace
 	{
+		int g_lastInterior = -1;  // -1 unknown (just loaded), 0 exterior, 1 interior
+
 		void Task(std::function<void()> a_fn)
 		{
 			SKSE::GetTaskInterface()->AddTask(std::move(a_fn));
@@ -90,6 +92,25 @@ namespace SFF::Events
 			}
 		};
 
+		// Player entering a cell: interior follower limit (experimental option).
+		class CellSink : public RE::BSTEventSink<RE::BGSActorCellEvent>
+		{
+		public:
+			RE::BSEventNotifyControl ProcessEvent(const RE::BGSActorCellEvent* a_event, RE::BSTEventSource<RE::BGSActorCellEvent>*) override
+			{
+				if (!a_event || a_event->flags.get() != RE::BGSActorCellEvent::CellFlag::kEnter) return RE::BSEventNotifyControl::kContinue;
+				auto* cell = RE::TESForm::LookupByID<RE::TESObjectCELL>(a_event->cellID);
+				if (!cell) return RE::BSEventNotifyControl::kContinue;
+				const int now = cell->IsInteriorCell() ? 1 : 0;
+				const int before = std::exchange(g_lastInterior, now);
+				// Only real transitions: not the first cell after loading a save.
+				if (before >= 0 && before != now) {
+					Task([interior = now == 1]() { Roster::Get().OnPlayerCellChange(interior); });
+				}
+				return RE::BSEventNotifyControl::kContinue;
+			}
+		};
+
 		class InputSink : public RE::BSTEventSink<RE::InputEvent*>
 		{
 		public:
@@ -131,17 +152,23 @@ namespace SFF::Events
 		};
 	}
 
+	void ResetCellTracking() { g_lastInterior = -1; }
+
 	void Register()
 	{
 		static TopicSink topic;
 		static DeathSink death;
 		static MagicSink magic;
 		static InputSink input;
+		static CellSink cell;
 
 		if (auto* src = RE::ScriptEventSourceHolder::GetSingleton()) {
 			src->AddEventSink<RE::TESTopicInfoEvent>(&topic);
 			src->AddEventSink<RE::TESDeathEvent>(&death);
 			src->AddEventSink<RE::TESMagicEffectApplyEvent>(&magic);
+		}
+		if (auto* player = RE::PlayerCharacter::GetSingleton()) {
+			player->AsBGSActorCellEventSource()->AddEventSink<RE::BGSActorCellEvent>(&cell);
 		}
 		if (auto* idm = RE::BSInputDeviceManager::GetSingleton()) {
 			idm->AddEventSink<RE::InputEvent*>(&input);
