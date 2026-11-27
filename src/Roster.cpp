@@ -343,6 +343,7 @@ namespace SFF
 		auto it = std::ranges::find_if(list_, [id = a_actor->GetFormID()](const Follower& f) { return f.refID == id; });
 		if (it == list_.end()) return;
 		auto name = it->name;
+		Protection::LogDeath(a_actor, *it);
 		auto& forms = Forms::Get();
 		Native::SetFactionRank(a_actor, forms.managedFaction, -1);
 		Native::SetFactionRank(a_actor, forms.currentFollowerFaction, -1);

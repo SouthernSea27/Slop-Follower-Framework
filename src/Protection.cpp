@@ -9,10 +9,21 @@ namespace SFF::Protection
 
 		struct Original
 		{
-			bool essential{ false };
-			bool protect{ false };
+			bool       essential{ false };
+			bool       protect{ false };
+			RE::FormID base{ 0 };
+			bool       baseEssential{ false };
+			bool       baseProtected{ false };
 		};
-		std::unordered_map<RE::FormID, Original> g_original;  // game thread only
+		std::unordered_map<RE::FormID, Original> g_original;  // reference -> its flags before SFF, game thread only
+
+		using BaseFlag = RE::ACTOR_BASE_DATA::Flag;
+		bool HasBaseFlag(RE::TESNPC* a_npc, BaseFlag a_flag) { return a_npc->actorData.actorBaseFlags.all(a_flag); }
+		void SetBaseFlag(RE::TESNPC* a_npc, BaseFlag a_flag, bool a_on)
+		{
+			if (a_on) a_npc->actorData.actorBaseFlags.set(a_flag);
+			else a_npc->actorData.actorBaseFlags.reset(a_flag);
+		}
 
 		std::shared_mutex                g_setLock;
 		std::unordered_set<RE::FormID>   g_followers;  // everyone in the roster
@@ -112,12 +123,28 @@ namespace SFF::Protection
 		}
 		const bool wantEssential = mode == 1;
 		const bool wantProtected = mode == 2;
+		// The game decides who may die from the reference's own flags, and rebuilds those
+		// from the NPC record (plus quest aliases) at times, e.g. when entering combat. Setting
+		// only the reference left a gap where an "essential" follower could still be killed,
+		// so the follower's NPC record gets the same flags (put back when they leave).
+		auto* npc = a_actor->GetActorBase();
 		const bool isEssential = HasFlag(a_actor, Flag::kEssential);
 		const bool isProtected = HasFlag(a_actor, Flag::kProtected);
-		if (isEssential == wantEssential && isProtected == wantProtected) return;
-		g_original.try_emplace(id, Original{ isEssential, isProtected });
+		const bool baseOk = !npc || (HasBaseFlag(npc, BaseFlag::kEssential) == wantEssential && HasBaseFlag(npc, BaseFlag::kProtected) == wantProtected);
+		if (isEssential == wantEssential && isProtected == wantProtected && baseOk) return;
+		Original orig{ isEssential, isProtected };
+		if (npc) {
+			orig.base = npc->GetFormID();
+			orig.baseEssential = HasBaseFlag(npc, BaseFlag::kEssential);
+			orig.baseProtected = HasBaseFlag(npc, BaseFlag::kProtected);
+		}
+		g_original.try_emplace(id, orig);
 		SetFlag(a_actor, Flag::kEssential, wantEssential);
 		SetFlag(a_actor, Flag::kProtected, wantProtected);
+		if (npc) {
+			SetBaseFlag(npc, BaseFlag::kEssential, wantEssential);
+			SetBaseFlag(npc, BaseFlag::kProtected, wantProtected);
+		}
 	}
 
 	void Restore(RE::Actor* a_actor)
@@ -127,7 +154,23 @@ namespace SFF::Protection
 		if (it == g_original.end()) return;
 		SetFlag(a_actor, Flag::kEssential, it->second.essential);
 		SetFlag(a_actor, Flag::kProtected, it->second.protect);
+		if (auto* npc = it->second.base ? RE::TESForm::LookupByID<RE::TESNPC>(it->second.base) : nullptr) {
+			SetBaseFlag(npc, BaseFlag::kEssential, it->second.baseEssential);
+			SetBaseFlag(npc, BaseFlag::kProtected, it->second.baseProtected);
+		}
 		g_original.erase(it);
+	}
+
+	void LogDeath(RE::Actor* a_actor, const Follower& a_f)
+	{
+		if (!a_actor) return;
+		auto* npc = a_actor->GetActorBase();
+		auto* killer = a_actor->GetActorRuntimeData().myKiller.get().get();
+		logger::warn("{} died: setting {} ({}), reference essential {} protected {}, NPC record essential {} protected {}, killed by {}",
+			a_f.name, EffectiveEssential(a_f), EssentialNames[EffectiveEssential(a_f)],
+			HasFlag(a_actor, Flag::kEssential), HasFlag(a_actor, Flag::kProtected),
+			npc && HasBaseFlag(npc, BaseFlag::kEssential), npc && HasBaseFlag(npc, BaseFlag::kProtected),
+			killer ? (killer->IsPlayerRef() ? std::string("the player") : std::string(killer->GetDisplayFullName())) : std::string("unknown (script or other)"));
 	}
 
 	void Publish(const std::vector<Follower>& a_list)

@@ -19,6 +19,8 @@ namespace SFF::Protection
 	void Tick(const Follower& a_f, RE::Actor* a_actor);
 	// Put the follower's own essential/protected flags back (dismissal, death).
 	void Restore(RE::Actor* a_actor);
+	// Log what their protection looked like when they died (diagnostics).
+	void LogDeath(RE::Actor* a_actor, const Follower& a_f);
 
 	// Game thread, once a second: who counts as friendly and who is immune.
 	void Publish(const std::vector<Follower>& a_list);
