@@ -28,6 +28,7 @@ namespace SFF::Protection
 		std::shared_mutex                g_setLock;
 		std::unordered_set<RE::FormID>   g_followers;  // everyone in the roster
 		std::unordered_set<RE::FormID>   g_immune;     // followers protected from friendly fire
+		std::unordered_set<RE::FormID>   g_unkillable; // essential followers when "block scripted kills" is on
 
 		bool HasFlag(RE::Actor* a_actor, Flag a_flag) { return a_actor->GetActorRuntimeData().boolFlags.all(a_flag); }
 		void SetFlag(RE::Actor* a_actor, Flag a_flag, bool a_on)
@@ -71,6 +72,32 @@ namespace SFF::Protection
 			static constexpr std::size_t idx = 0x104;
 		};
 
+		// Actor::KillImpl (vfunc 0x10E): every death goes through here, including scripted
+		// Kill() calls from other mods (death chance mods and the like), which ignore the
+		// essential flag. With the option on, essential followers simply aren't killed;
+		// one knocked down stays down and recovers as usual.
+		struct KillImpl
+		{
+			static void thunk(RE::Actor* a_this, RE::Actor* a_attacker, float a_damage, bool a_sendEvent, bool a_ragdollInstant)
+			{
+				if (a_this && Config().blockScriptedKills) {
+					bool block = false;
+					{
+						std::shared_lock l(g_setLock);
+						block = g_unkillable.contains(a_this->GetFormID());
+					}
+					if (block) {
+						logger::info("Blocked a kill on essential follower {} (attacker: {})", a_this->GetDisplayFullName(),
+							a_attacker ? (a_attacker->IsPlayerRef() ? "the player" : a_attacker->GetDisplayFullName()) : "none/script");
+						return;
+					}
+				}
+				func(a_this, a_attacker, a_damage, a_sendEvent, a_ragdollInstant);
+			}
+			static inline REL::Relocation<decltype(thunk)> func;
+			static constexpr std::size_t idx = 0x10E;
+		};
+
 		// MagicTarget::AddTarget (vfunc 0x01 of the actor's MagicTarget part): hostile
 		// effects from you or your followers aren't applied to an immune follower.
 		struct AddTarget
@@ -95,6 +122,7 @@ namespace SFF::Protection
 	{
 		REL::Relocation<std::uintptr_t> character{ RE::VTABLE_Character[0] };
 		HealthDamage::func = character.write_vfunc(HealthDamage::idx, HealthDamage::thunk);
+		KillImpl::func = character.write_vfunc(KillImpl::idx, KillImpl::thunk);
 		REL::Relocation<std::uintptr_t> magicTarget{ RE::VTABLE_Character[4] };  // Character's MagicTarget part
 		AddTarget::func = magicTarget.write_vfunc(AddTarget::idx, AddTarget::thunk);
 		logger::info("Installed friendly fire hooks");
@@ -178,9 +206,14 @@ namespace SFF::Protection
 		std::unique_lock l(g_setLock);
 		g_followers.clear();
 		g_immune.clear();
+		g_unkillable.clear();
 		for (auto& f : a_list) {
 			g_followers.insert(f.refID);
 			if (IsImmune(f)) g_immune.insert(f.refID);
+			// Essential by SFF's setting, or "NPC default" for someone the game made essential.
+			const int mode = EffectiveEssential(f);
+			const auto* actor = f.Actor();
+			if (mode == 1 || (mode == 0 && actor && actor->GetActorRuntimeData().boolFlags.all(Flag::kEssential))) g_unkillable.insert(f.refID);
 		}
 	}
 }

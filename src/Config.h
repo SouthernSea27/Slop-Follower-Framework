@@ -105,6 +105,7 @@ namespace SFF
 		// Protection
 		std::int32_t essentialStatus{ 0 };       // EssentialNames
 		bool         friendlyFireImmune{ true }; // default for followers (needs the optional friendly fire feature)
+		bool         blockScriptedKills{ false };// essential followers can't be killed by scripts either (death chance mods)
 
 		// Summon
 		bool         grantSummonPower{ true };

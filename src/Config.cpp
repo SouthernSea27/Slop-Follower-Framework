@@ -94,6 +94,7 @@ namespace SFF
 		Get(kv, "Movement.IdleSandbox", idleSandbox);
 		Get(kv, "Protection.EssentialStatus", essentialStatus);
 		Get(kv, "Protection.FriendlyFireImmune", friendlyFireImmune);
+		Get(kv, "Protection.BlockScriptedKills", blockScriptedKills);
 		Get(kv, "Optional.CompatOtherMods", compatOtherMods);
 		Get(kv, "Optional.FriendlyFire", friendlyFire);
 		Get(kv, "Optional.InteriorLimit", interiorLimit);
@@ -219,7 +220,8 @@ namespace SFF
 		  << "IdleSandbox=" << b(idleSandbox) << " ; wander while you stand still\n\n";
 		o << "[Protection]\n"
 		  << "EssentialStatus=" << essentialStatus << " ; 0 NPC default, 1 essential, 2 protected, 3 mortal\n"
-		  << "FriendlyFireImmune=" << b(friendlyFireImmune) << " ; default, needs Optional.FriendlyFire\n\n";
+		  << "FriendlyFireImmune=" << b(friendlyFireImmune) << " ; default, needs Optional.FriendlyFire\n"
+		  << "BlockScriptedKills=" << b(blockScriptedKills) << " ; essential followers can't be killed by other mods' scripts either\n\n";
 		o << "[Summon]\n"
 		  << "GrantPower=" << b(grantSummonPower) << "\n"
 		  << "GrantSpell=" << b(grantSummonSpell) << "\n"

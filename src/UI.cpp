@@ -1006,6 +1006,10 @@ namespace SFF::UI
 			if (ImGuiMCP::Combo("Essential status", &c.essentialStatus, EssentialNames, static_cast<int>(std::size(EssentialNames)), -1)) SettingsChanged();
 			HelpMarker("For all followers, unless set on their own page.\nEssential: can't die. Protected: only you can kill them. "
 			           "Mortal: can die. NPC default: leaves it as the game set it.");
+			Check("Essential means essential (block scripted kills)", &c.blockScriptedKills,
+				"Mods such as death chance mods kill followers with a script, which the essential flag doesn't stop. "
+				"With this on, followers who are essential (by SFF's setting, or by the game when set to NPC default) can't be killed at all, "
+				"whoever or whatever tries. Set a follower to Mortal if you want them to be able to die.");
 			ImGuiMCP::BeginDisabled(!c.friendlyFire);
 			Check("Followers are immune to friendly fire", &c.friendlyFireImmune,
 				"Needs Friendly fire protection on the Optional tab. Can be changed per follower on their page.");
