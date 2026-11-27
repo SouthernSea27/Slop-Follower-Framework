@@ -15,13 +15,30 @@ namespace SFF::Potions
 			RE::AlchemyItem* item{ nullptr };
 			bool             restore{ false };
 			AV               restoreAV{ AV::kNone };
-			float            restoreAmount{ 0.0f };
+			float            restoreAmount{ 0.0f };   // total amount restored
+			std::uint32_t    restoreDuration{ 0 };    // seconds, 0 = instant
 			std::vector<std::pair<AV, std::uint32_t>> fortify;  // actor value, duration (s)
 		};
 
 		bool IsVital(AV a_av) { return a_av == AV::kHealth || a_av == AV::kMagicka || a_av == AV::kStamina; }
 
-		// Restore = instant Health/Magicka/Stamina. Fortify = any beneficial timed effect.
+		// Regeneration of a vital counts as restoring it.
+		AV VitalOfRegen(AV a_av)
+		{
+			switch (a_av) {
+			case AV::kHealRate:
+			case AV::kHealRateMult:    return AV::kHealth;
+			case AV::kMagickaRate:
+			case AV::kMagickaRateMult: return AV::kMagicka;
+			case AV::kStaminaRate:
+			case AV::kStaminaRateMult: return AV::kStamina;
+			default:                   return AV::kNone;
+			}
+		}
+
+		// Restore = Health/Magicka/Stamina restored at once or over time (many potion mods
+		// make restore potions work over a few seconds), or their regeneration. These are only
+		// used below the threshold. Fortify = any other beneficial timed effect.
 		// Potions with a harmful effect are never used.
 		std::optional<Info> Classify(RE::AlchemyItem* a_item)
 		{
@@ -36,11 +53,22 @@ namespace SFF::Potions
 				const auto arch = mgef->GetArchetype();
 				const auto dur = eff->effectItem.duration;
 				const float mag = eff->effectItem.magnitude;
-				if (arch == RE::EffectArchetypes::ArchetypeID::kValueModifier && IsVital(av) && dur == 0 && mag > 0.0f) {
-					if (mag > info.restoreAmount) {
+				using Arch = RE::EffectArchetypes::ArchetypeID;
+				const AV regen = VitalOfRegen(av);
+				if (arch == Arch::kValueModifier && IsVital(av) && mag > 0.0f) {
+					const float total = dur > 0 ? mag * static_cast<float>(dur) : mag;  // over time: per second x seconds
+					if (total > info.restoreAmount) {
 						info.restore = true;
 						info.restoreAV = av;
-						info.restoreAmount = mag;
+						info.restoreAmount = total;
+						info.restoreDuration = dur;
+					}
+				} else if (regen != AV::kNone && mag > 0.0f) {
+					if (!info.restore) {
+						info.restore = true;
+						info.restoreAV = regen;
+						info.restoreAmount = 0.0f;  // unknown amount: a last resort
+						info.restoreDuration = dur;
 					}
 				} else if (dur > 0 && av != AV::kNone) {
 					info.fortify.emplace_back(av, dur);
@@ -189,6 +217,12 @@ namespace SFF::Potions
 					missing = max - cur;
 				}
 			}
+			const auto now = Clock::now();
+			if (need != AV::kNone) {
+				// A restore that works over time is still running: don't drink another for it.
+				const auto key = 0x10000u + static_cast<std::uint32_t>(need);
+				if (auto it = a_f.fortifyUntil.find(key); it != a_f.fortifyUntil.end() && it->second > now) need = AV::kNone;
+			}
 			if (need != AV::kNone) {
 				// Smallest potion that covers what's missing, else the strongest one.
 				const Info* best = nullptr;
@@ -202,6 +236,9 @@ namespace SFF::Potions
 					}
 				}
 				if (best) {
+					if (best->restoreDuration > 0) {
+						a_f.fortifyUntil[0x10000u + static_cast<std::uint32_t>(need)] = now + std::chrono::seconds(best->restoreDuration);
+					}
 					Drink(a_actor, best->item);
 					a_f.potionCooldown = kTicksBetweenDrinks;
 					return;
@@ -215,7 +252,7 @@ namespace SFF::Potions
 			const auto now = Clock::now();
 			const auto loadout = ReadLoadout(a_actor);
 			for (auto& p : potions) {
-				if (p.fortify.empty()) continue;
+				if (p.fortify.empty() || p.restore) continue;  // restore potions only below the threshold
 				bool useful = false, running = false;
 				for (auto& [v, dur] : p.fortify) {
 					if (Useful(v, loadout)) useful = true;
