@@ -98,6 +98,8 @@ namespace SFF::Forms
 		r.summonPower = look.template operator()<RE::SpellItem>(Local::SummonPower);
 		r.summonEffectSpell = look.template operator()<RE::EffectSetting>(Local::SummonEffectSpell);
 		r.summonSpell = look.template operator()<RE::SpellItem>(Local::SummonSpell);
+		r.recruitEffect = look.template operator()<RE::EffectSetting>(Local::RecruitEffect);
+		r.recruitPower = look.template operator()<RE::SpellItem>(Local::RecruitPower);
 		r.emptyOutfit = look.template operator()<RE::BGSOutfit>(Local::EmptyOutfit);
 		r.followRidingPackage = look.template operator()<RE::TESPackage>(Local::FollowRidingPackage);
 

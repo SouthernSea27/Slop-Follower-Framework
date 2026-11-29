@@ -99,6 +99,9 @@ namespace SFF
 		Get(kv, "Optional.FriendlyFire", friendlyFire);
 		Get(kv, "Optional.InteriorLimit", interiorLimit);
 		Get(kv, "Optional.InteriorFollowers", interiorFollowers);
+		Get(kv, "Optional.RecruitAnyone", recruitAnyone);
+		Get(kv, "Optional.GrantRecruitPower", grantRecruitPower);
+		Get(kv, "Optional.SellTrips", sellTrips);
 		essentialStatus = std::clamp(essentialStatus, 0, static_cast<std::int32_t>(std::size(EssentialNames)) - 1);
 		interiorFollowers = std::clamp(interiorFollowers, 0, 99);
 		Get(kv, "Movement.CatchUpDistance", catchUpDistance);
@@ -172,6 +175,8 @@ namespace SFF
 		Get(kv, "Hotkeys.SummonAllModifier", summonHotkey.modifier);
 		Get(kv, "Hotkeys.HudToggle", hudHotkey.key);
 		Get(kv, "Hotkeys.HudToggleModifier", hudHotkey.modifier);
+		Get(kv, "Hotkeys.Recruit", recruitHotkey.key);
+		Get(kv, "Hotkeys.RecruitModifier", recruitHotkey.modifier);
 
 		maxFollowers = std::clamp(maxFollowers, 1, 100);
 		activationMenuStyle = std::clamp(activationMenuStyle, 0, 1);  // old UIExtensions styles (1, 2) -> SkyUI look
@@ -283,7 +288,10 @@ namespace SFF
 		  << "CompatOtherMods=" << b(compatOtherMods) << " ; step aside for Walk With Me and similar mods\n"
 		  << "FriendlyFire=" << b(friendlyFire) << " ; friendly fire protection\n"
 		  << "InteriorLimit=" << b(interiorLimit) << " ; experimental\n"
-		  << "InteriorFollowers=" << interiorFollowers << "\n\n";
+		  << "InteriorFollowers=" << interiorFollowers << "\n"
+		  << "RecruitAnyone=" << b(recruitAnyone) << " ; recruit any NPC with a hotkey or the Recruit power\n"
+		  << "GrantRecruitPower=" << b(grantRecruitPower) << "\n"
+		  << "SellTrips=" << b(sellTrips) << " ; send followers to a city to sell loot\n\n";
 		o << "[Salary]\n"
 		  << "Enabled=" << b(salary) << "\n"
 		  << "Scope=" << static_cast<std::int32_t>(salaryScope) << " ; 0 all, 1 hirelings only, 2 non-hirelings\n"
@@ -301,6 +309,8 @@ namespace SFF
 		  << "SummonAllModifier=0x" << summonHotkey.modifier << "\n"
 		  << "HudToggle=0x" << hudHotkey.key << " ; " << Keys::ToString(hudHotkey) << "\n"
 		  << "HudToggleModifier=0x" << hudHotkey.modifier << "\n"
+		  << "Recruit=0x" << recruitHotkey.key << " ; " << Keys::ToString(recruitHotkey) << " (needs Optional.RecruitAnyone)\n"
+		  << "RecruitModifier=0x" << recruitHotkey.modifier << "\n"
 		  << std::dec;
 	}
 
@@ -326,6 +336,7 @@ namespace SFF
 			};
 			grant(f.summonPower, grantSummonPower);
 			grant(f.summonSpell, grantSummonSpell);
+			grant(f.recruitPower, recruitAnyone && grantRecruitPower);
 		}
 		Horses::Sync();
 	}

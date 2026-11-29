@@ -173,6 +173,9 @@ namespace SFF
 		bool         friendlyFire{ false };       // friendly fire protection
 		bool         interiorLimit{ false };      // experimental: only some followers go into interiors
 		std::int32_t interiorFollowers{ 2 };      // how many come inside
+		bool         recruitAnyone{ false };      // recruit any NPC with a hotkey or a power
+		bool         grantRecruitPower{ true };   // the Recruit power (with recruitAnyone)
+		bool         sellTrips{ false };          // send followers to a city to sell loot
 
 		// Salary
 		bool         salary{ false };
@@ -187,6 +190,7 @@ namespace SFF
 		Keys::Hotkey menuHotkey{ 0x41, 0 };  // F7
 		Keys::Hotkey summonHotkey{ 0, 0 };
 		Keys::Hotkey hudHotkey{ 0x2D, 0 };   // X: show/hide the follower HUD bars
+		Keys::Hotkey recruitHotkey{ 0, 0 };  // recruit the NPC under the crosshair (optional feature)
 
 		void Load();
 		void Save() const;

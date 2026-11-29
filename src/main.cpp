@@ -12,7 +12,7 @@ namespace
 {
 	constexpr std::uint32_t kSerializationID = 'SFFW';
 	constexpr std::uint32_t kRosterRecord = 'ROST';
-	constexpr std::uint32_t kRosterVersion = 7;
+	constexpr std::uint32_t kRosterVersion = 8;
 	constexpr std::uint32_t kUniformRecord = 'UNIF';
 
 	std::atomic<bool> g_inGame{ false };

@@ -40,7 +40,7 @@ if errorlevel 1 goto fail
 >> build.log echo packaged %ZIP%
 set "UPDZIP=SFF-%VER%-update.zip"
 if exist "%UPDZIP%" goto fail
-tar -a -c -f "%UPDZIP%" -C dist SKSE/Plugins/SFF.dll >> build.log 2>&1
+tar -a -c -f "%UPDZIP%" -C dist SFF.esp SKSE/Plugins/SFF.dll >> build.log 2>&1
 if errorlevel 1 goto fail
 >> build.log echo packaged %UPDZIP%
 tar -a -c -f "%SRCZIP%" --exclude=__pycache__ --exclude=UIExt.* --exclude=UIExtMenus.* src include tools data licenses extern/clib17.zip extern/thirdparty-src CMakeLists.txt CMakePresets.json vcpkg.json build.bat build17.bat version.txt CREDITS.md README.md dist/SFF.esp dist/Seq dist/SKSE/Plugins/SFF.ini >> build.log 2>&1

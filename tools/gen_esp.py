@@ -16,7 +16,7 @@ SEQ_PATH = os.path.join(OUT_DIR, "Seq", "SFF.seq")
 
 FORM_VERSION = 44
 TES4_FLAGS = 0x200          # ESL only
-NEXT_OBJECT_ID = 0x819
+NEXT_OBJECT_ID = 0x81B
 INCLUDE_EMPTY_OTFT_INAM = False   # toggle: UESP does not say whether an empty INAM is valid
 
 # ---------------------------------------------------------------- FormIDs (table)
@@ -35,7 +35,10 @@ ID = dict(
     PACK_FollowRiding=L(0x818),
     MGEF_SummonSpell=L(0x816),
     SPEL_SummonSpell=L(0x817),
+    MGEF_Recruit=L(0x819),
+    SPEL_Recruit=L(0x81A),
 )
+DELIVERY_SELF, DELIVERY_TARGET_ACTOR = 0, 3
 FACTION_POTENTIAL_FOLLOWER = S(0x0005C84D)
 EQUIP_VOICE = S(0x00025BEE)
 EQUIP_EITHER_HAND = S(0x00013F44)
@@ -131,7 +134,7 @@ def otft(edid, fid):
     if INCLUDE_EMPTY_OTFT_INAM: subs.append(sub("INAM"))
     return Record("OTFT", fid, subs)
 
-def mgef(edid, fid, name, desc, skill=-1, base_cost=0.0, skill_mult=0.0):
+def mgef(edid, fid, name, desc, skill=-1, base_cost=0.0, skill_mult=0.0, delivery=DELIVERY_SELF):
     NO_DURATION, NO_MAGNITUDE, NO_AREA, PAINLESS, NO_HIT_EFFECT = 1 << 9, 1 << 10, 1 << 11, 1 << 26, 1 << 27
     flags = NO_DURATION | NO_MAGNITUDE | NO_AREA | PAINLESS | NO_HIT_EFFECT
     fields = [  # (fmt, value) in xEdit/UESP order; total must be 152 bytes
@@ -139,7 +142,7 @@ def mgef(edid, fid, name, desc, skill=-1, base_cost=0.0, skill_mult=0.0):
         ("H", 0), ("H", 0), ("I", 0), ("f", 0.0), ("I", 0), ("I", 0),      # counter cnt, unk, light, taper wt, hit/ench shader
         ("I", 0), ("I", 0), ("f", 0.0), ("f", 0.0), ("f", 0.0), ("f", 0.0),  # min skill, area, cast time, curve, duration, 2nd AV weight
         ("I", 1), ("i", -1), ("I", 0), ("I", 0),                           # archetype=Script, actor value, projectile, explosion
-        ("I", 1), ("I", 0), ("i", -1),                                     # cast type=Fire&Forget, delivery=Self, 2nd AV
+        ("I", 1), ("I", delivery), ("i", -1),                              # cast type=Fire&Forget, delivery, 2nd AV
         ("I", 0), ("I", 0), ("I", 0), ("f", skill_mult),                   # casting art, hit art, impact data, skill usage mult
         ("I", 0), ("f", 1.0), ("I", 0), ("I", 0), ("I", 0),                # dual art, dual scale, ench art, unk, unk
         ("I", 0), ("I", 0), ("I", 0), ("I", 0), ("f", 0.0), ("f", 0.0),    # equip ability, imagespace, perk, sound level, AI score, AI delay
@@ -149,10 +152,10 @@ def mgef(edid, fid, name, desc, skill=-1, base_cost=0.0, skill_mult=0.0):
     return Record("MGEF", fid, [sub("EDID", zstr(edid)), sub("FULL", zstr(name)), sub("DATA", data),
                                 sub("DNAM", zstr(desc))])
 
-def spel(edid, fid, name, desc, effect, spell_type=3, cost=0, charge=0.0, equip=None):
+def spel(edid, fid, name, desc, effect, spell_type=3, cost=0, charge=0.0, equip=None, delivery=DELIVERY_SELF):
     # SPIT: cost, flags (0x1 = not auto-calc), type (0 spell, 3 lesser power), charge time,
     # cast type (1 fire and forget), delivery (0 self), cast duration, range, half-cost perk
-    spit = struct.pack("<IIIfIIffI", cost, 0x1, spell_type, charge, 1, 0, 0.0, 0.0, 0)
+    spit = struct.pack("<IIIfIIffI", cost, 0x1, spell_type, charge, 1, delivery, 0.0, 0.0, 0)
     assert len(spit) == 36
     return Record("SPEL", fid, [sub("EDID", zstr(edid)), sub("OBND", b"\0" * 12), sub("FULL", zstr(name)),
                                 sub("ETYP", u32(equip if equip is not None else EQUIP_VOICE)), sub("DESC", zstr(desc)), sub("SPIT", spit),
@@ -178,12 +181,17 @@ def build():
     mgef_recs = [mgef("SFF_SummonEffect", ID["MGEF_Summon"], "Call Followers",
                       "Summons all of your followers to your side."),
                  mgef("SFF_SummonEffectSpell", ID["MGEF_SummonSpell"], "Call Followers",
-                      "Summons your followers to your side.", skill=AV_CONJURATION, base_cost=50.0, skill_mult=1.0)]
+                      "Summons your followers to your side.", skill=AV_CONJURATION, base_cost=50.0, skill_mult=1.0),
+                 mgef("SFF_RecruitEffect", ID["MGEF_Recruit"], "Recruit",
+                      "Asks the person you're looking at to follow you.", delivery=DELIVERY_TARGET_ACTOR)]
     spel_recs = [spel("SFF_SummonPower", ID["SPEL_Summon"], "Call Followers",
                       "Summons all of your followers to your side.", ID["MGEF_Summon"]),
                  spel("SFF_SummonSpell", ID["SPEL_SummonSpell"], "Call Followers",
                       "Summons your followers to your side.", ID["MGEF_SummonSpell"],
-                      spell_type=0, cost=60, charge=0.5, equip=EQUIP_EITHER_HAND)]
+                      spell_type=0, cost=60, charge=0.5, equip=EQUIP_EITHER_HAND),
+                 spel("SFF_RecruitPower", ID["SPEL_Recruit"], "Recruit",
+                      "Asks the person you're looking at to follow you.", ID["MGEF_Recruit"],
+                      delivery=DELIVERY_TARGET_ACTOR)]
     # canonical TES5 top-level order (xEdit wbRecordsOrder): FACT MGEF SPEL QUST PACK OTFT
     # The (now empty) quest is kept so existing saves and the SEQ file stay consistent.
     return [Group("FACT", 0, fact_recs), Group("MGEF", 0, mgef_recs),

@@ -88,6 +88,14 @@ namespace SFF::Events
 				if (ours && a_event->caster && a_event->caster->IsPlayerRef()) {
 					if (Config().summonOpensPicker) UI::OpenPicker(); else Task([]() { Roster::Get().SummonAll(); });
 				}
+				// Recruit power, cast on someone.
+				if (a_event && forms.recruitEffect && a_event->magicEffect == forms.recruitEffect->GetFormID() &&
+					a_event->caster && a_event->caster->IsPlayerRef() && a_event->target) {
+					if (auto* t = a_event->target->As<RE::Actor>()) {
+						const auto id = t->GetFormID();
+						Task([id]() { if (auto* a = RE::TESForm::LookupByID<RE::Actor>(id)) Roster::Get().RecruitAnyone(a); });
+					}
+				}
 				return RE::BSEventNotifyControl::kContinue;
 			}
 		};
@@ -132,9 +140,9 @@ namespace SFF::Events
 					}
 					const auto& cfg = Config();
 					// Two-key combos win over a single key on the same main key.
-					const Keys::Hotkey* keys[] = { &cfg.menuHotkey, &cfg.summonHotkey, &cfg.hudHotkey };
-					bool combo[3]{}, anyCombo = false;
-					for (int i = 0; i < 3; ++i) {
+					const Keys::Hotkey* keys[] = { &cfg.menuHotkey, &cfg.summonHotkey, &cfg.hudHotkey, &cfg.recruitHotkey };
+					bool combo[4]{}, anyCombo = false;
+					for (int i = 0; i < 4; ++i) {
 						combo[i] = keys[i]->modifier && Keys::Matches(*keys[i], key);
 						anyCombo = anyCombo || combo[i];
 					}
@@ -145,6 +153,16 @@ namespace SFF::Events
 						if (cfg.summonOpensPicker) UI::OpenPicker(); else Task([]() { Roster::Get().SummonAll(); });
 					} else if (hit(2) && !ui->GameIsPaused()) {
 						UI::ToggleHud();
+					} else if (hit(3) && !ui->GameIsPaused() && cfg.recruitAnyone) {
+						Task([]() {
+							auto* pick = RE::CrosshairPickData::GetSingleton();
+#ifdef SFF_RUNTIME17
+							auto ref = pick ? pick->GetActiveTarget().get() : RE::NiPointer<RE::TESObjectREFR>();
+#else
+							auto ref = pick ? pick->target.get() : RE::NiPointer<RE::TESObjectREFR>();
+#endif
+							if (auto* a = ref ? ref->As<RE::Actor>() : nullptr) Roster::Get().RecruitAnyone(a);
+						});
 					}
 				}
 				return RE::BSEventNotifyControl::kContinue;

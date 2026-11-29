@@ -1,5 +1,6 @@
 #include "Potions.h"
 #include "Protection.h"
+#include "Selling.h"
 #include "Horses.h"
 #include "Roster.h"
 #include "Forms.h"
@@ -146,7 +147,7 @@ namespace SFF
 	{
 		auto& forms = Forms::Get();
 		if (!forms.followPackage) return;
-		const bool wait = a_f.waiting || a_f.heldOutside;
+		const bool wait = a_f.waiting || a_f.heldOutside || a_f.Away();
 		if (a_f.yielded) {
 			// Another mod is steering them (compatibility option): SFF's packages stay off.
 			if (forms.followPackage) Papyrus::CallStatic("ActorUtil", "RemovePackageOverride", a_actor, forms.followPackage);
@@ -302,6 +303,20 @@ namespace SFF
 		return true;
 	}
 
+	void Roster::RecruitAnyone(RE::Actor* a_actor)
+	{
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		if (!Config().recruitAnyone || !a_actor || !player || a_actor->IsPlayerRef()) return;
+		const std::string name = a_actor->GetDisplayFullName();
+		auto refuse = [&](std::string_view a_why) { Notify(Note::kRoster, fmt::format("{} {}", name, a_why)); };
+		if (IsManaged(a_actor->GetFormID())) return refuse("is already following you.");
+		if (a_actor->IsDead()) return refuse("is dead.");
+		if (a_actor->IsChild()) return refuse("is too young to follow you.");
+		if (a_actor->HasKeywordString("ActorTypeHorse")) return refuse("is a horse. Give horses to followers on their page instead.");
+		if (a_actor->IsHostileToActor(player) || a_actor->IsInCombat()) return refuse("won't follow you while hostile or fighting.");
+		Recruit(a_actor, false);
+	}
+
 	void Roster::Dismiss(RE::FormID a_ref, bool a_sendHome, const char* a_reason)
 	{
 		std::scoped_lock l(lock_);
@@ -310,6 +325,7 @@ namespace SFF
 
 		Follower f = *it;
 		list_.erase(it);
+		Selling::PayOut(f);
 		Horses::Release(f);
 
 		auto* actor = f.Actor();
@@ -391,6 +407,10 @@ namespace SFF
 		if (!f || !player) return;
 		auto* actor = f->Actor();
 		if (!actor || actor->IsDead()) return;
+		if (f->Away()) {
+			Notify(Note::kSummon, fmt::format("{} is away selling loot and can't hear you.", f->name));
+			return;
+		}
 		if (f->waiting || f->heldOutside) {
 			f->waiting = false;
 			f->heldOutside = false;
@@ -406,7 +426,7 @@ namespace SFF
 		if (!player) return;
 		std::int32_t n = 0;
 		for (auto& f : list_) {
-			if (f.waiting && !Config().summonIncludesWaiting) continue;
+			if (f.Away() || (f.waiting && !Config().summonIncludesWaiting)) continue;
 			auto* actor = f.Actor();
 			if (!actor || actor->IsDead()) continue;
 			if (f.waiting || f.heldOutside) {
@@ -514,7 +534,7 @@ namespace SFF
 			a_f.offPackageTicks = 0;
 			return;
 		}
-		if (a_f.waiting || a_f.heldOutside) {
+		if (a_f.waiting || a_f.heldOutside || a_f.Away()) {
 			if (a_f.boosted) {
 				a_f.boosted = false;
 				SetSpeed(a_actor, a_f.origSpeedMult * a_f.speedPct / 100.0f);
@@ -750,6 +770,7 @@ namespace SFF
 			if (f.loaded && tick_ % 5 == 0) TickRecharge(f, actor);
 			if (f.loaded) Potions::Tick(f, actor);
 			Horses::Tick(f, actor, player);
+			Selling::Tick(f, actor, player);
 			if (tick_ % 10 == 0) TickSalary(f, actor, now);
 		}
 		Protection::Publish(list_);
@@ -772,7 +793,7 @@ namespace SFF
 		// roster order) come along; the rest wait where they are, outside the door.
 		std::vector<Follower*> coming;
 		for (auto& f : list_) {
-			if (!f.waiting && !f.heldOutside && f.Actor()) coming.push_back(&f);
+			if (!f.waiting && !f.heldOutside && !f.Away() && f.Actor()) coming.push_back(&f);
 		}
 		const auto limit = static_cast<std::size_t>(std::max(0, cfg.interiorFollowers));
 		if (coming.size() <= limit) return;
@@ -963,6 +984,9 @@ namespace SFF
 			W(a, f.friendlyFireMode);
 			W(a, f.insideFirst);
 			W(a, f.heldOutside);
+			W(a, f.tripCity);
+			W(a, f.tripReturnDay);
+			W(a, f.tripGold);
 		}
 	}
 
@@ -970,7 +994,7 @@ namespace SFF
 	{
 		std::scoped_lock l(lock_);
 		list_.clear();
-		if (a_version < 1 || a_version > 7) {
+		if (a_version < 1 || a_version > 8) {
 			logger::warn("Unknown roster record version {}", a_version);
 			return;
 		}
@@ -1030,6 +1054,12 @@ namespace SFF
 					R(a, f.heldOutside);
 					f.essentialMode = std::clamp(f.essentialMode, 0, static_cast<std::int32_t>(std::size(EssentialFollowerNames)) - 1);
 					f.friendlyFireMode = std::clamp(f.friendlyFireMode, 0, static_cast<std::int32_t>(std::size(FriendlyFireFollowerNames)) - 1);
+				}
+				if (a_version >= 8) {
+					R(a, f.tripCity);
+					R(a, f.tripReturnDay);
+					R(a, f.tripGold);
+					if (f.tripCity >= Selling::kCityCount) f.tripCity = -1;
 				}
 			} else {
 				// Old single "Behaviour" preset -> separate settings

@@ -28,6 +28,10 @@ namespace SFF
 		std::int32_t friendlyFireMode{ 0 };  // FriendlyFireFollowerNames (0 = use global)
 		bool         insideFirst{ false };   // interior limit: goes inside before the others
 		bool         heldOutside{ false };   // interior limit: waiting outside for you
+		std::int32_t tripCity{ -1 };         // selling trip: index into Selling::kCities, -1 = not away
+		float        tripReturnDay{ 0.0f };  // GameDaysPassed when they come back
+		std::int32_t tripGold{ 0 };          // what the loot sold for
+		[[nodiscard]] bool Away() const { return tripCity >= 0; }
 
 		// Bookkeeping
 		bool          fromVanilla{ false };
@@ -77,6 +81,7 @@ namespace SFF
 
 		// --- Game thread only ---------------------------------------------
 		bool Recruit(RE::Actor* a_actor, bool a_fromVanilla);
+		void RecruitAnyone(RE::Actor* a_actor);  // optional: hotkey / power
 		void Dismiss(RE::FormID a_ref, bool a_sendHome, const char* a_reason = nullptr);
 		void SetWaiting(RE::FormID a_ref, bool a_wait);
 		void SetAllWaiting(bool a_wait);

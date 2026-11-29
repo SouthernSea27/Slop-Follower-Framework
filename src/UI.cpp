@@ -7,6 +7,7 @@
 #include "Forms.h"
 #include "Hooks.h"
 #include "Roster.h"
+#include "Selling.h"
 #include "Training.h"
 #include "Uniform.h"
 
@@ -46,6 +47,19 @@ namespace SFF::UI
 		std::atomic<bool>        g_uniPending{ false };
 		int                      g_uniFilter = 0;  // 0 all, 1 armor, 2 weapon, 3 ammo
 		char                     g_uniSearch[64] = {};
+		// Sell loot window
+		MENU_WINDOW              g_sellWin = nullptr;
+		std::atomic<RE::FormID>  g_sellRef{ 0 };
+		std::atomic<bool>        g_sellReset{ false };
+		std::atomic<bool>        g_sellFromFollower{ false };
+		std::mutex               g_sellLock;
+		Selling::Snapshot        g_sell;
+		std::chrono::steady_clock::time_point g_sellStamp{};
+		std::atomic<bool>        g_sellPending{ false };
+		std::map<RE::FormID, std::int32_t> g_sellQueue;  // render thread only: item -> count to sell
+		int                      g_sellCity = 0;
+		int                      g_sellFilter = 0;
+		char                     g_sellSearch[64] = {};
 		std::atomic<RE::FormID>  g_selected{ 0 };
 		std::atomic<bool>        g_showFollowersTab{ false };
 
@@ -379,6 +393,7 @@ namespace SFF::UI
 			if (f.inCombat) { a_col = kRed; return "In combat"; }
 			if (f.waiting) { a_col = kYellow; return "Waiting"; }
 			if (f.heldOutside) { a_col = kYellow; return "Waiting outside"; }
+			if (f.Away()) { a_col = kBlue; return "Away selling loot"; }
 			if (f.yielded) { a_col = kBlue; return "Steered by another mod"; }
 			if (!f.loaded) { a_col = kGrey; return "Elsewhere"; }
 			a_col = kGreen;
@@ -416,6 +431,10 @@ namespace SFF::UI
 					Task([ref]() { Roster::Get().OpenInventory(ref); });
 				}
 				ImGuiMCP::SameLine();
+				if (cfg.sellTrips) {
+					if (ImGuiMCP::Button("Sell loot...")) OpenSell(ref);
+					ImGuiMCP::SameLine();
+				}
 				if (ImGuiMCP::Button("Dismiss")) Task([ref]() { Roster::Get().Dismiss(ref, false); });
 				ImGuiMCP::SameLine();
 				if (ImGuiMCP::Button("Send home")) Task([ref]() { Roster::Get().Dismiss(ref, true); });
@@ -896,6 +915,19 @@ namespace SFF::UI
 			if (ImGuiMCP::SliderInt("Followers who come inside", &c.interiorFollowers, 0, 20, "%d", 0)) SettingsChanged();
 			ImGuiMCP::EndDisabled();
 
+			ImGuiMCP::SeparatorText("Recruiting");
+			Check("Recruit anyone", &c.recruitAnyone,
+				"Ask any adult who isn't hostile to follow you: look at them and press the Recruit hotkey (Settings tab), or cast the Recruit power on them. "
+				"Children and horses can't be recruited.");
+			ImGuiMCP::BeginDisabled(!c.recruitAnyone);
+			Check("Give me the Recruit power (lesser power)", &c.grantRecruitPower);
+			ImGuiMCP::EndDisabled();
+
+			ImGuiMCP::SeparatorText("Selling trips");
+			Check("Send followers to sell loot", &c.sellTrips,
+				"Adds \"Sell loot...\" to each follower's page and to the activation menu. Load them up with loot from your inventory or theirs and "
+				"send them to a city; they come back after the trip with the gold. Prices follow their Speech skill like a normal sale.");
+
 			ImGuiMCP::SeparatorText("Call followers menu");
 			Check("\"Stop combat\" button", &c.stopCombatButton,
 				"Works like a strong calm spell: ends combat for your followers and for everyone fighting you or them, "
@@ -1158,6 +1190,7 @@ namespace SFF::UI
 			KeyBind("Open this window", &c.menuHotkey);
 			KeyBind("Summon followers", &c.summonHotkey);
 			KeyBind("Show/hide follower HUD bars", &c.hudHotkey);
+			if (c.recruitAnyone) KeyBind("Recruit the person you're looking at", &c.recruitHotkey);
 		}
 
 		// ---- Conflicts tab ------------------------------------------------
@@ -1525,6 +1558,160 @@ namespace SFF::UI
 			if (!open && g_uniformWin) g_uniformWin->IsOpen = false;
 		}
 
+		// ---- Sell loot window ------------------------------------------------
+		void RefreshSell(bool a_force = false)
+		{
+			if (!a_force && std::chrono::steady_clock::now() - g_sellStamp < 750ms) return;
+			if (g_sellPending.exchange(true)) return;
+			Task([ref = g_sellRef.load(), from = g_sellFromFollower.load()]() {
+				auto snap = Selling::Build(ref, from);
+				{
+					std::scoped_lock l(g_sellLock);
+					g_sell = std::move(snap);
+					g_sellStamp = std::chrono::steady_clock::now();
+				}
+				g_sellPending = false;
+			});
+		}
+
+		void __stdcall RenderSell()
+		{
+			ThemeScope theme;
+			if (g_sellReset.exchange(false)) {
+				g_sellQueue.clear();
+				g_sellSearch[0] = 0;
+				RefreshSell(true);
+			} else {
+				RefreshSell();
+			}
+			Selling::Snapshot s;
+			{
+				std::scoped_lock l(g_sellLock);
+				s = g_sell;
+			}
+			auto* vp = ImGuiMCP::GetMainViewport();
+			ImGuiMCP::SetNextWindowPos(ImVec2{ vp->Pos.x + vp->Size.x * 0.5f, vp->Pos.y + vp->Size.y * 0.5f }, ImGuiCond_Appearing, ImVec2{ 0.5f, 0.5f });
+			NextSize(Config().uniformSize, ImVec2{ vp->Size.x * 0.6f, vp->Size.y * 0.7f });
+			ImGuiMCP::SetNextWindowBgAlpha(Config().windowOpacity);
+			bool open = true;
+			const int pushed = PushContrast();
+			const auto title = s.name.empty() ? std::string("Sell Loot") : "Sell Loot - " + s.name;
+			if (BeginSFFWindow("Sell Loot##SFFSell", title.c_str(), "", &open, ImGuiWindowFlags_NoCollapse)) {
+				WindowCommon(Config().uniformSize);
+				if (s.follower != g_sellRef.load() || s.name.empty()) {
+					ImGuiMCP::TextDisabled("Loading...");
+				} else if (s.away) {
+					ImGuiMCP::TextWrapped("%s is away in %s selling loot (%d gold so far). Back in about %.0f hours.",
+						s.name.c_str(), s.awayCity.c_str(), s.awayGold, s.hoursLeft);
+				} else {
+					ImGuiMCP::TextWrapped("Pick what %s should sell, then send them to a city. They sell at %.0f%% of an item's value "
+					                      "(their Speech is %d) and bring you the gold when they're back.",
+						s.name.c_str(), 100.0f / s.priceDivisor, s.speech);
+					ImGuiMCP::Separator();
+
+					// ---- left: inventory
+					ImGuiMCP::BeginChild("##sellLeft", ImVec2{ vp->Size.x * 0.32f, 0.0f }, ImGuiChildFlags_Border, 0);
+					int from = s.fromFollower ? 1 : 0;
+					const std::string theirs = s.name + "'s inventory";
+					const char* sources[] = { "Your inventory", theirs.c_str() };
+					ImGuiMCP::SetNextItemWidth(220.0f);
+					if (ImGuiMCP::Combo("##from", &from, sources, 2, -1)) {
+						g_sellFromFollower = from == 1;
+						g_sellQueue.clear();
+						RefreshSell(true);
+					}
+					const char* filters[] = { "All", "Weapons", "Armor", "Potions", "Ingredients", "Books", "Misc" };
+					const char* kinds[] = { "", "Weapon", "Armor", "Potion", "Ingredient", "Book", "" };
+					ImGuiMCP::SetNextItemWidth(120.0f);
+					ImGuiMCP::Combo("##sellFilter", &g_sellFilter, filters, 7, -1);
+					ImGuiMCP::SameLine();
+					ImGuiMCP::SetNextItemWidth(160.0f);
+					ImGuiMCP::InputText("Search##sell", g_sellSearch, sizeof(g_sellSearch), 0, nullptr, nullptr);
+					ImGuiMCP::BeginChild("##sellInv", ImVec2{ 0.0f, 0.0f }, 0, 0);
+					if (s.rows.empty()) ImGuiMCP::TextDisabled("Nothing to sell.");
+					for (std::size_t i = 0; i < s.rows.size(); ++i) {
+						auto& r = s.rows[i];
+						if (g_sellFilter == 6 && (r.kind == "Weapon" || r.kind == "Armor" || r.kind == "Potion" || r.kind == "Ingredient" || r.kind == "Book")) continue;
+						if (g_sellFilter > 0 && g_sellFilter < 6 && r.kind != kinds[g_sellFilter]) continue;
+						if (!ContainsNoCase(r.name, g_sellSearch)) continue;
+						const auto queued = g_sellQueue.contains(r.item) ? g_sellQueue[r.item] : 0;
+						const auto left = r.count - queued;
+						ImGuiMCP::PushID(static_cast<int>(i));
+						ImGuiMCP::BeginDisabled(left <= 0);
+						if (ImGuiMCP::Button("+1")) g_sellQueue[r.item] = queued + 1;
+						ImGuiMCP::SameLine();
+						if (ImGuiMCP::Button("All")) g_sellQueue[r.item] = r.count;
+						ImGuiMCP::EndDisabled();
+						ImGuiMCP::SameLine();
+						ImGuiMCP::Text("%s", r.name.c_str());
+						ImGuiMCP::SameLine();
+						ImGuiMCP::TextDisabled("x%d, %d gold each", left, r.value);
+						ImGuiMCP::PopID();
+					}
+					ImGuiMCP::EndChild();
+					ImGuiMCP::EndChild();
+					ImGuiMCP::SameLine(0.0f, -1.0f);
+
+					// ---- right: what they take, where to
+					ImGuiMCP::BeginChild("##sellRight", ImVec2{ 0.0f, 0.0f }, ImGuiChildFlags_Border, 0);
+					ImGuiMCP::SeparatorText("To sell");
+					std::int32_t total = 0, pieces = 0;
+					for (auto it = g_sellQueue.begin(); it != g_sellQueue.end();) {
+						auto row = std::ranges::find_if(s.rows, [&](const Selling::Row& x) { return x.item == it->first; });
+						if (row == s.rows.end() || it->second <= 0) {
+							it = g_sellQueue.erase(it);
+							continue;
+						}
+						it->second = std::min(it->second, row->count);
+						const auto price = Selling::Price(row->value, it->second, s.priceDivisor);
+						total += price;
+						pieces += it->second;
+						ImGuiMCP::PushID(static_cast<int>(it->first));
+						bool erase = false;
+						if (ImGuiMCP::Button("-1")) --it->second;
+						ImGuiMCP::SameLine();
+						if (ImGuiMCP::Button("Remove")) erase = true;
+						ImGuiMCP::SameLine();
+						ImGuiMCP::Text("%s x%d", row->name.c_str(), it->second);
+						ImGuiMCP::SameLine();
+						ImGuiMCP::TextDisabled("%d gold", price);
+						ImGuiMCP::PopID();
+						if (erase || it->second <= 0) it = g_sellQueue.erase(it); else ++it;
+					}
+					if (g_sellQueue.empty()) ImGuiMCP::TextDisabled("Add items from the list on the left.");
+					ImGuiMCP::Separator();
+					ImGuiMCP::Text("%d item%s, about %d gold", pieces, pieces == 1 ? "" : "s", total);
+
+					ImGuiMCP::SeparatorText("Where to");
+					std::vector<std::string> labels;
+					for (int c = 0; c < Selling::kCityCount; ++c) {
+						labels.push_back(s.hours[c] > 0.0f ? fmt::format("{} (about {:.0f} h there and back)", Selling::kCities[c].name, s.hours[c])
+						                                   : fmt::format("{} (not found)", Selling::kCities[c].name));
+					}
+					std::vector<const char*> ptrs;
+					for (auto& l : labels) ptrs.push_back(l.c_str());
+					ImGuiMCP::SetNextItemWidth(320.0f);
+					ImGuiMCP::Combo("City", &g_sellCity, ptrs.data(), static_cast<int>(ptrs.size()), -1);
+					g_sellCity = std::clamp(g_sellCity, 0, Selling::kCityCount - 1);
+					ImGuiMCP::BeginDisabled(g_sellQueue.empty() || s.hours[g_sellCity] <= 0.0f);
+					if (ImGuiMCP::Button(fmt::format("Send {} to {}", s.name, Selling::kCities[g_sellCity].name).c_str())) {
+						std::vector<std::pair<RE::FormID, std::int32_t>> items(g_sellQueue.begin(), g_sellQueue.end());
+						Task([ref = s.follower, from = s.fromFollower, items, city = g_sellCity]() { Selling::Send(ref, from, items, city); });
+						g_sellQueue.clear();
+						open = false;
+					}
+					ImGuiMCP::EndDisabled();
+					HelpMarker("They leave right away and are really in that city while away. The trip length depends on how far the city is from you.");
+					ImGuiMCP::EndChild();
+				}
+				SFFWindowFooter();
+			}
+			ImGuiMCP::End();
+			if (pushed) ImGuiMCP::PopStyleColor(pushed);
+			if (TakeEsc(true)) open = false;
+			if (!open && g_sellWin) g_sellWin->IsOpen = false;
+		}
+
 		// EFF-style menu shown when you activate one of your followers.
 		struct QuickAction
 		{
@@ -1536,14 +1723,16 @@ namespace SFF::UI
 		std::vector<QuickAction> QuickActions(const Follower& f)
 		{
 			const auto ref = f.refID;
-			return {
+			std::vector<QuickAction> acts{
 				{ "Talk", [ref]() { Hooks::TalkTo(ref); } },
 				{ f.waiting ? "Follow me" : "Wait here", [ref, w = !f.waiting]() { Task([ref, w]() { Roster::Get().SetWaiting(ref, w); }); } },
 				{ "Inventory", [ref]() { Task([ref]() { Roster::Get().OpenInventory(ref); }); } },
 				{ "Manage...", [ref]() { OpenFor(ref); } },
 				{ "Uniform...", []() { OpenUniform(); } },
-				{ "Part ways", [ref]() { Task([ref]() { Roster::Get().Dismiss(ref, false); }); }, true },
 			};
+			if (Config().sellTrips) acts.push_back({ "Sell loot...", [ref]() { OpenSell(ref); } });
+			acts.push_back({ "Part ways", [ref]() { Task([ref]() { Roster::Get().Dismiss(ref, false); }); }, true });
+			return acts;
 		}
 
 		// Keyboard navigation for the SkyUI-style menu (the menu framework swallows
@@ -2055,7 +2244,8 @@ namespace SFF::UI
 				SFFWindowFooter();
 			}
 			ImGuiMCP::End();
-			const bool childOpen = (g_picker && g_picker->IsOpen) || (g_uniformWin && g_uniformWin->IsOpen) || (g_quick && g_quick->IsOpen);
+			const bool childOpen = (g_picker && g_picker->IsOpen) || (g_uniformWin && g_uniformWin->IsOpen) || (g_quick && g_quick->IsOpen) ||
+			                       (g_sellWin && g_sellWin->IsOpen);
 			if (TakeEsc(!childOpen && g_bind.target == nullptr)) open = false;
 			if (!open && g_window) {
 				g_window->IsOpen = false;
@@ -2075,6 +2265,7 @@ namespace SFF::UI
 		g_window = SKSEMenuFramework::AddWindow(RenderWindow);
 		g_picker = SKSEMenuFramework::AddWindow(RenderPicker);
 		g_uniformWin = SKSEMenuFramework::AddWindow(RenderUniform);
+		g_sellWin = SKSEMenuFramework::AddWindow(RenderSell);
 		g_quick = SKSEMenuFramework::AddWindow(RenderQuick);
 		g_hudEdit = SKSEMenuFramework::AddWindow(RenderHudEdit);  // a menu window, so the cursor works
 		logger::info("UI registered");
@@ -2197,6 +2388,15 @@ namespace SFF::UI
 		g_qnav = {};
 		g_qnav.settle = 3;  // ignore the E press that opened the menu
 		g_quick->IsOpen = true;
+	}
+
+	void OpenSell(RE::FormID a_ref)
+	{
+		if (!g_sellWin) return;
+		g_sellRef = a_ref;
+		g_sellFromFollower = false;
+		g_sellReset = true;
+		g_sellWin->IsOpen = true;
 	}
 
 	void OpenUniform()
