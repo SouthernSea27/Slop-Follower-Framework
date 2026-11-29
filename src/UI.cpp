@@ -8,6 +8,7 @@
 #include "Hooks.h"
 #include "Roster.h"
 #include "Selling.h"
+#include "Supplies.h"
 #include "Storage.h"
 #include "Training.h"
 #include "Uniform.h"
@@ -57,6 +58,21 @@ namespace SFF::UI
 		std::chrono::steady_clock::time_point g_sellStamp{};
 		std::atomic<bool>        g_sellPending{ false };
 		int                      g_sellCity = 0;
+
+		// Hearthfire supplies window
+		MENU_WINDOW              g_supWin = nullptr;
+		std::atomic<RE::FormID>  g_supRef{ 0 };
+		std::atomic<bool>        g_supReset{ false };
+		std::mutex               g_supLock;
+		Supplies::Snapshot       g_sup;
+		std::chrono::steady_clock::time_point g_supStamp{};
+		std::atomic<bool>        g_supPending{ false };
+		int                      g_supCity = 0;
+		std::vector<int>         g_supCounts;         // what to buy, per material
+		std::vector<char>        g_supBase;           // planner: always-built sections ticked
+		int                      g_supWing[3]{ 1, 1, 1 };  // planner: 0 = none, else option index + 1
+		int                      g_supHouses = 1;
+		bool                     g_supSubtract = true;
 		std::atomic<RE::FormID>  g_selected{ 0 };
 		std::atomic<bool>        g_showFollowersTab{ false };
 
@@ -390,7 +406,7 @@ namespace SFF::UI
 			if (f.inCombat) { a_col = kRed; return "In combat"; }
 			if (f.waiting) { a_col = kYellow; return "Waiting"; }
 			if (f.heldOutside) { a_col = kYellow; return "Waiting outside"; }
-			if (f.Away()) { a_col = kBlue; return "Away selling loot"; }
+			if (f.Away()) { a_col = kBlue; return f.tripKind == 1 ? "Away buying supplies" : "Away selling loot"; }
 			if (f.yielded) { a_col = kBlue; return "Steered by another mod"; }
 			if (!f.loaded) { a_col = kGrey; return "Elsewhere"; }
 			a_col = kGreen;
@@ -435,6 +451,10 @@ namespace SFF::UI
 					}
 					ImGuiMCP::SameLine();
 					if (ImGuiMCP::Button("Send to sell...")) OpenSell(ref);
+					ImGuiMCP::SameLine();
+				}
+				if (cfg.hfSupplyRuns) {
+					if (ImGuiMCP::Button("Buy supplies...")) OpenSupplies(ref);
 					ImGuiMCP::SameLine();
 				}
 				if (ImGuiMCP::Button("Dismiss")) Task([ref]() { Roster::Get().Dismiss(ref, false); });
@@ -534,7 +554,7 @@ namespace SFF::UI
 				cached([&]() {
 					if (cfg.trainWithFollowers && ImGuiMCP::TreeNodeEx(fmt::format("Train with {}###trainwith", f.name).c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
 						ImGuiMCP::TextDisabled("Your gold: %d   Trainings left this level: %s", g_cache.gold,
-							cfg.vanillaTrainingLimit ? std::to_string(g_cache.trainLeft).c_str() : "no limit");
+							cfg.vanillaTrainingLimit && !cfg.noTrainingLimits ? std::to_string(g_cache.trainLeft).c_str() : "no limit");
 						if (g_cache.train.empty()) {
 							ImGuiMCP::TextDisabled("They aren't better than you at anything.");
 						} else if (ImGuiMCP::BeginTable("train", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders, ImVec2{ 0, 0 }, 0.0f)) {
@@ -563,7 +583,8 @@ namespace SFF::UI
 						ImGuiMCP::TreePop();
 					}
 					if (cfg.teachSkills && ImGuiMCP::TreeNodeEx(fmt::format("Teach {} skills###teachskills", f.name).c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
-						ImGuiMCP::TextDisabled("Lessons left this level: %d", g_cache.teachLeft);
+						ImGuiMCP::TextDisabled("Lessons left this level: %s",
+							cfg.noTrainingLimits ? "no limit" : std::to_string(g_cache.teachLeft).c_str());
 						if (g_cache.teach.empty()) {
 							ImGuiMCP::TextDisabled("You aren't better than them at anything.");
 						} else if (ImGuiMCP::BeginTable("teach", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders, ImVec2{ 0, 0 }, 0.0f)) {
@@ -930,6 +951,16 @@ namespace SFF::UI
 				"Adds \"Sale chest\" and \"Send to sell...\" to each follower's page and to the activation menu. Put loot in the shared sale chest "
 				"(a normal container window), then send a follower to a city with it; they come back after the trip with the gold. "
 				"Prices follow their Speech skill like a normal sale.");
+
+			ImGuiMCP::SeparatorText("Cheats");
+			Check("No training limits", &c.noTrainingLimits,
+				"Removes every limit on training and teaching; gold costs stay the same. Followers can train you in any skill and you can teach them any "
+				"skill, up to 100, as often as you like, and spells can be taught whatever the follower's skill. Vanilla trainers also lose the "
+				"5-per-level limit and teach up to 100. Turning it off puts the vanilla trainer limits back.");
+			Check("Hearthfire supply runs", &c.hfSupplyRuns,
+				"Adds \"Buy supplies...\" to each follower's page and to the activation menu. Pick building materials (quarried stone, clay, sawn logs, "
+				"nails, hinges, iron fittings, locks, glass, straw and the rest) or fill in what a homestead needs, pay up front at merchant prices set "
+				"by that follower's Speech, and they come back after the trip with everything. Needs HearthFires.esm.");
 
 			ImGuiMCP::SeparatorText("Call followers menu");
 			Check("\"Stop combat\" button", &c.stopCombatButton,
@@ -1570,6 +1601,9 @@ namespace SFF::UI
 				WindowCommon(Config().pickerSize);
 				if (s.follower != g_sellRef.load() || s.name.empty()) {
 					ImGuiMCP::TextDisabled("Loading...");
+				} else if (s.away && s.awayKind == 1) {
+					ImGuiMCP::TextWrapped("%s is away in %s buying Hearthfire supplies. Back in about %.0f hours.",
+						s.name.c_str(), s.awayCity.c_str(), s.hoursLeft);
 				} else if (s.away) {
 					ImGuiMCP::TextWrapped("%s is away in %s selling loot (%d gold). Back in about %.0f hours.",
 						s.name.c_str(), s.awayCity.c_str(), s.awayGold, s.hoursLeft);
@@ -1623,6 +1657,171 @@ namespace SFF::UI
 			if (!open && g_sellWin) g_sellWin->IsOpen = false;
 		}
 
+		// ---- Hearthfire supplies window -------------------------------------
+		void RefreshSupplies(bool a_force = false)
+		{
+			if (!a_force && std::chrono::steady_clock::now() - g_supStamp < 750ms) return;
+			if (g_supPending.exchange(true)) return;
+			Task([ref = g_supRef.load()]() {
+				auto snap = Supplies::Build(ref);
+				{
+					std::scoped_lock l(g_supLock);
+					g_sup = std::move(snap);
+					g_supStamp = std::chrono::steady_clock::now();
+				}
+				g_supPending = false;
+			});
+		}
+
+		void FillSupplies(const Supplies::Snapshot& a_s)
+		{
+			const auto secs = Supplies::Sections();
+			std::vector<std::int32_t> need(Supplies::MaterialCount(), 0);
+			for (std::size_t i = 0; i < secs.size(); ++i) {
+				if (secs[i].wing < 0 && i < g_supBase.size() && g_supBase[i]) Supplies::AddSection(i, secs[i].wing == -2 ? 1 : g_supHouses, need);
+			}
+			for (int w = 0; w < 3; ++w) {
+				int option = 0;
+				for (std::size_t i = 0; i < secs.size(); ++i) {
+					if (secs[i].wing != w) continue;
+					if (++option == g_supWing[w]) Supplies::AddSection(i, g_supHouses, need);
+				}
+			}
+			g_supCounts.assign(need.size(), 0);
+			for (std::size_t i = 0; i < need.size(); ++i) {
+				const auto have = (g_supSubtract && i < a_s.rows.size()) ? a_s.rows[i].have : 0;
+				g_supCounts[i] = std::max(0, need[i] - have);
+			}
+		}
+
+		void __stdcall RenderSupplies()
+		{
+			ThemeScope theme;
+			if (g_supReset.exchange(false)) {
+				RefreshSupplies(true);
+			} else {
+				RefreshSupplies();
+			}
+			Supplies::Snapshot s;
+			{
+				std::scoped_lock l(g_supLock);
+				s = g_sup;
+			}
+			const auto secs = Supplies::Sections();
+			if (g_supBase.size() != secs.size()) g_supBase.assign(secs.size(), 1);
+			g_supCounts.resize(Supplies::MaterialCount(), 0);
+
+			auto* vp = ImGuiMCP::GetMainViewport();
+			ImGuiMCP::SetNextWindowPos(ImVec2{ vp->Pos.x + vp->Size.x * 0.5f, vp->Pos.y + vp->Size.y * 0.5f }, ImGuiCond_Appearing, ImVec2{ 0.5f, 0.5f });
+			NextSize(Config().pickerSize, ImVec2{ 620.0f, 640.0f });
+			ImGuiMCP::SetNextWindowBgAlpha(Config().windowOpacity);
+			bool open = true;
+			const int pushed = PushContrast();
+			const auto title = s.name.empty() ? std::string("Hearthfire supplies") : "Send " + s.name + " for Hearthfire supplies";
+			if (BeginSFFWindow("Hearthfire supplies##SFFSupplies", title.c_str(), "", &open, ImGuiWindowFlags_NoCollapse)) {
+				WindowCommon(Config().pickerSize);
+				if (s.follower != g_supRef.load() || s.name.empty()) {
+					ImGuiMCP::TextDisabled("Loading...");
+				} else if (!s.hearthfire) {
+					ImGuiMCP::TextWrapped("HearthFires.esm isn't loaded.");
+				} else if (s.away) {
+					ImGuiMCP::TextWrapped("%s is away in %s (%s). Back in about %.0f hours.", s.name.c_str(), s.awayCity.c_str(),
+						s.awayKind == 1 ? "buying supplies" : "selling loot", s.hoursLeft);
+				} else {
+					ImGuiMCP::TextWrapped("%s pays %.0f%% of each item's value, like buying from a merchant (their Speech is %d). "
+					                      "You pay before they leave.", s.name.c_str(), s.factor * 100.0f, s.speech);
+
+					if (ImGuiMCP::CollapsingHeader("Fill in what a homestead needs", ImGuiTreeNodeFlags_DefaultOpen)) {
+						for (std::size_t i = 0; i < secs.size(); ++i) {
+							if (secs[i].wing >= 0) continue;
+							bool on = g_supBase[i] != 0;
+							if (ImGuiMCP::Checkbox(secs[i].name, &on)) g_supBase[i] = on ? 1 : 0;
+						}
+						for (int w = 0; w < 3; ++w) {
+							std::vector<const char*> opts{ "Not this wing" };
+							for (auto& sec : secs) {
+								if (sec.wing == w) opts.push_back(sec.name);
+							}
+							ImGuiMCP::SetNextItemWidth(220.0f);
+							ImGuiMCP::Combo(Supplies::kWingNames[w], &g_supWing[w], opts.data(), static_cast<int>(opts.size()), -1);
+							g_supWing[w] = std::clamp(g_supWing[w], 0, static_cast<int>(opts.size()) - 1);
+						}
+						ImGuiMCP::SetNextItemWidth(220.0f);
+						ImGuiMCP::SliderInt("Homesteads", &g_supHouses, 1, 3, "%d", 0);
+						ImGuiMCP::Checkbox("Leave out what you're carrying", &g_supSubtract);
+						if (ImGuiMCP::Button("Fill in amounts")) FillSupplies(s);
+						ImGuiMCP::SameLine();
+						if (ImGuiMCP::Button("Clear")) std::ranges::fill(g_supCounts, 0);
+						HelpMarker("Every structure and furnishing in the parts you tick, times the number of homesteads. "
+						           "It doesn't know what you've already built, so untick parts that are done.");
+					}
+
+					std::int64_t total = 0;
+					std::int32_t pieces = 0;
+					ImGuiMCP::BeginChild("##supList", ImVec2{ 0.0f, -110.0f }, ImGuiChildFlags_Border, 0);
+					if (ImGuiMCP::BeginTable("sup", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders, ImVec2{ 0, 0 }, 0.0f)) {
+						ImGuiMCP::TableSetupColumn("Material", 0, 0.0f, 0);
+						ImGuiMCP::TableSetupColumn("You have", 0, 0.0f, 0);
+						ImGuiMCP::TableSetupColumn("Buy", 0, 0.0f, 0);
+						ImGuiMCP::TableSetupColumn("Each", 0, 0.0f, 0);
+						ImGuiMCP::TableSetupColumn("Total", 0, 0.0f, 0);
+						ImGuiMCP::TableHeadersRow();
+						for (std::size_t i = 0; i < s.rows.size() && i < g_supCounts.size(); ++i) {
+							const auto& r = s.rows[i];
+							ImGuiMCP::TableNextRow(0, 0.0f);
+							ImGuiMCP::TableNextColumn();
+							if (r.found) ImGuiMCP::Text("%s", r.name.c_str());
+							else ImGuiMCP::TextDisabled("%s (not found)", r.name.c_str());
+							ImGuiMCP::TableNextColumn(); ImGuiMCP::Text("%d", r.have);
+							ImGuiMCP::TableNextColumn();
+							ImGuiMCP::PushID(static_cast<int>(i));
+							ImGuiMCP::BeginDisabled(!r.found);
+							ImGuiMCP::SetNextItemWidth(110.0f);
+							ImGuiMCP::InputInt("##n", &g_supCounts[i], 1, 10, 0);
+							g_supCounts[i] = std::clamp(g_supCounts[i], 0, 9999);
+							ImGuiMCP::EndDisabled();
+							ImGuiMCP::PopID();
+							const auto n = r.found ? g_supCounts[i] : 0;
+							ImGuiMCP::TableNextColumn(); ImGuiMCP::Text("%d", r.unitPrice);
+							ImGuiMCP::TableNextColumn(); ImGuiMCP::Text("%lld", static_cast<long long>(r.unitPrice) * n);
+							total += static_cast<std::int64_t>(r.unitPrice) * n;
+							pieces += n;
+						}
+						ImGuiMCP::EndTable();
+					}
+					ImGuiMCP::EndChild();
+					const bool affordable = total <= s.gold;
+					if (affordable) ImGuiMCP::Text("%d pieces, %lld gold (you have %d)", pieces, static_cast<long long>(total), s.gold);
+					else ImGuiMCP::TextColored(kRed, "%d pieces, %lld gold (you have %d)", pieces, static_cast<long long>(total), s.gold);
+
+					std::vector<std::string> labels;
+					for (int c = 0; c < Selling::kCityCount; ++c) {
+						labels.push_back(s.hours[c] > 0.0f ? fmt::format("{} (about {:.0f} h there and back)", Selling::kCities[c].name, s.hours[c])
+						                                   : fmt::format("{} (not found)", Selling::kCities[c].name));
+					}
+					std::vector<const char*> ptrs;
+					for (auto& l : labels) ptrs.push_back(l.c_str());
+					ImGuiMCP::SetNextItemWidth(320.0f);
+					ImGuiMCP::Combo("City", &g_supCity, ptrs.data(), static_cast<int>(ptrs.size()), -1);
+					g_supCity = std::clamp(g_supCity, 0, Selling::kCityCount - 1);
+					ImGuiMCP::BeginDisabled(pieces == 0 || !affordable || s.hours[g_supCity] <= 0.0f);
+					if (ImGuiMCP::Button(fmt::format("Pay {} gold and send {} to {}", total, s.name, Selling::kCities[g_supCity].name).c_str())) {
+						std::vector<std::int32_t> order(g_supCounts.begin(), g_supCounts.end());
+						Task([ref = s.follower, city = g_supCity, order = std::move(order)]() mutable { Supplies::Send(ref, city, std::move(order)); });
+						std::ranges::fill(g_supCounts, 0);
+						open = false;
+					}
+					ImGuiMCP::EndDisabled();
+					HelpMarker("They leave right away and come back after the trip with everything; the materials go into your inventory.");
+				}
+				SFFWindowFooter();
+			}
+			ImGuiMCP::End();
+			if (pushed) ImGuiMCP::PopStyleColor(pushed);
+			if (TakeEsc(true)) open = false;
+			if (!open && g_supWin) g_supWin->IsOpen = false;
+		}
+
 		// EFF-style menu shown when you activate one of your followers.
 		struct QuickAction
 		{
@@ -1645,6 +1844,7 @@ namespace SFF::UI
 				acts.push_back({ "Sale chest", []() { Task([]() { Storage::Open(Storage::Chest::kSale); }); } });
 				acts.push_back({ "Send to sell...", [ref]() { OpenSell(ref); } });
 			}
+			if (Config().hfSupplyRuns) acts.push_back({ "Buy Hearthfire supplies...", [ref]() { OpenSupplies(ref); } });
 			acts.push_back({ "Part ways", [ref]() { Task([ref]() { Roster::Get().Dismiss(ref, false); }); }, true });
 			return acts;
 		}
@@ -2159,7 +2359,7 @@ namespace SFF::UI
 			}
 			ImGuiMCP::End();
 			const bool childOpen = (g_picker && g_picker->IsOpen) || (g_uniformWin && g_uniformWin->IsOpen) || (g_quick && g_quick->IsOpen) ||
-			                       (g_sellWin && g_sellWin->IsOpen);
+			                       (g_sellWin && g_sellWin->IsOpen) || (g_supWin && g_supWin->IsOpen);
 			if (TakeEsc(!childOpen && g_bind.target == nullptr)) open = false;
 			if (!open && g_window) {
 				g_window->IsOpen = false;
@@ -2180,6 +2380,7 @@ namespace SFF::UI
 		g_picker = SKSEMenuFramework::AddWindow(RenderPicker);
 		g_uniformWin = SKSEMenuFramework::AddWindow(RenderUniform);
 		g_sellWin = SKSEMenuFramework::AddWindow(RenderSell);
+		g_supWin = SKSEMenuFramework::AddWindow(RenderSupplies);
 		g_quick = SKSEMenuFramework::AddWindow(RenderQuick);
 		g_hudEdit = SKSEMenuFramework::AddWindow(RenderHudEdit);  // a menu window, so the cursor works
 		logger::info("UI registered");
@@ -2310,6 +2511,14 @@ namespace SFF::UI
 		g_sellRef = a_ref;
 		g_sellReset = true;
 		g_sellWin->IsOpen = true;
+	}
+
+	void OpenSupplies(RE::FormID a_ref)
+	{
+		if (!g_supWin) return;
+		g_supRef = a_ref;
+		g_supReset = true;
+		g_supWin->IsOpen = true;
 	}
 
 	void OpenUniform()

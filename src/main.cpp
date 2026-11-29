@@ -13,7 +13,7 @@ namespace
 {
 	constexpr std::uint32_t kSerializationID = 'SFFW';
 	constexpr std::uint32_t kRosterRecord = 'ROST';
-	constexpr std::uint32_t kRosterVersion = 8;
+	constexpr std::uint32_t kRosterVersion = 9;
 	constexpr std::uint32_t kStorageRecord = 'CHST';
 	constexpr std::uint32_t kUniformRecord = 'UNIF';
 

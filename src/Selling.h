@@ -41,6 +41,7 @@ namespace SFF::Selling
 		std::string              awayCity;
 		float                    hoursLeft{ 0.0f };
 		std::int32_t             awayGold{ 0 };
+		std::int32_t             awayKind{ 0 };  // Follower::tripKind
 	};
 
 	// Game thread
@@ -50,4 +51,9 @@ namespace SFF::Selling
 	void     PayOut(Follower& a_f);  // dismissed while away: you still get the gold
 
 	[[nodiscard]] std::int32_t Price(std::int32_t a_value, std::int32_t a_count, float a_divisor);
+
+	// Shared with the Hearthfire supply runs.
+	[[nodiscard]] float              Divisor(std::int32_t a_speech);  // vanilla barter factor for this Speech
+	[[nodiscard]] float              TripHours(int a_city, RE::PlayerCharacter* a_player);
+	[[nodiscard]] RE::TESObjectREFR* CityMarker(int a_city);
 }

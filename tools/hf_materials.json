@@ -1,0 +1,540 @@
+{
+ "source": "UESP (en.uesp.net and content mirrors), gamerguides.com for Storage Room and Bedrooms furnishings",
+ "materials": [
+  {
+   "name": "Sawn Log",
+   "plugin": "HearthFires.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Quarried Stone",
+   "plugin": "HearthFires.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Clay",
+   "plugin": "HearthFires.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Nails",
+   "plugin": "HearthFires.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Hinge",
+   "plugin": "HearthFires.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Iron Fittings",
+   "plugin": "HearthFires.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Lock",
+   "plugin": "HearthFires.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Glass",
+   "plugin": "HearthFires.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Straw",
+   "plugin": "HearthFires.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Goat Horns",
+   "plugin": "HearthFires.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Iron Ingot",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Steel Ingot",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Corundum Ingot",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Silver Ingot",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Gold Ingot",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Quicksilver Ingot",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Leather",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Leather Strips",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Bear Pelt",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Wolf Pelt",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Sabre Cat Pelt",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Sabre Cat Snow Pelt",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Sabre Cat Tooth",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Deer Hide",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Goat Hide",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Large Antlers",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Small Antlers",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Horker Tusk",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Mudcrab Chitin",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Slaughterfish Scales",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Refined Moonstone",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Grand Soul Gem",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Vampire Dust",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  },
+  {
+   "name": "Mammoth Tusk",
+   "plugin": "Skyrim.esm",
+   "plugin_verified": false,
+   "id": null,
+   "value": null
+  }
+ ],
+ "sections": {
+  "Small House": {
+   "materials": {
+    "Clay": 4,
+    "Glass": 1,
+    "Goat Horns": 2,
+    "Hinge": 3,
+    "Iron Fittings": 5,
+    "Iron Ingot": 3,
+    "Leather Strips": 4,
+    "Lock": 1,
+    "Nails": 51,
+    "Quarried Stone": 15,
+    "Sawn Log": 29,
+    "Straw": 2
+   },
+   "items_counted": 20
+  },
+  "Main Hall": {
+   "materials": {
+    "Bear Pelt": 1,
+    "Clay": 16,
+    "Deer Hide": 4,
+    "Glass": 11,
+    "Goat Hide": 1,
+    "Goat Horns": 9,
+    "Gold Ingot": 1,
+    "Grand Soul Gem": 1,
+    "Hinge": 21,
+    "Horker Tusk": 2,
+    "Iron Fittings": 30,
+    "Iron Ingot": 14,
+    "Large Antlers": 5,
+    "Leather Strips": 25,
+    "Lock": 5,
+    "Mudcrab Chitin": 2,
+    "Nails": 232,
+    "Quarried Stone": 41,
+    "Quicksilver Ingot": 1,
+    "Refined Moonstone": 1,
+    "Sabre Cat Pelt": 1,
+    "Sabre Cat Snow Pelt": 2,
+    "Sabre Cat Tooth": 6,
+    "Sawn Log": 138,
+    "Slaughterfish Scales": 8,
+    "Steel Ingot": 3,
+    "Straw": 4,
+    "Wolf Pelt": 3
+   },
+   "items_counted": 95
+  },
+  "Cellar": {
+   "materials": {
+    "Bear Pelt": 2,
+    "Clay": 8,
+    "Deer Hide": 1,
+    "Glass": 1,
+    "Goat Horns": 5,
+    "Hinge": 17,
+    "Iron Fittings": 19,
+    "Iron Ingot": 14,
+    "Large Antlers": 1,
+    "Leather Strips": 8,
+    "Lock": 13,
+    "Nails": 42,
+    "Quarried Stone": 67,
+    "Sabre Cat Snow Pelt": 1,
+    "Sabre Cat Tooth": 2,
+    "Sawn Log": 53,
+    "Small Antlers": 1,
+    "Steel Ingot": 30,
+    "Straw": 4
+   },
+   "items_counted": 53
+  },
+  "Exterior": {
+   "materials": {
+    "Clay": 6,
+    "Iron Fittings": 3,
+    "Iron Ingot": 6,
+    "Nails": 5,
+    "Quarried Stone": 7,
+    "Sawn Log": 7
+   },
+   "items_counted": 6
+  },
+  "Exterior:Unique:Lakeview Manor (Apiary)": {
+   "materials": {
+    "Nails": 1,
+    "Sawn Log": 2,
+    "Straw": 2
+   },
+   "items_counted": 1
+  },
+  "Exterior:Unique:Windstad Manor (Fish Hatchery)": {
+   "materials": {
+    "Nails": 4,
+    "Quarried Stone": 3,
+    "Sawn Log": 3
+   },
+   "items_counted": 1
+  },
+  "Exterior:Unique:Heljarchen Hall (Mill)": {
+   "materials": {
+    "Iron Fittings": 2,
+    "Quarried Stone": 2,
+    "Sawn Log": 2
+   },
+   "items_counted": 1
+  },
+  "Wing:East:Armory": {
+   "materials": {
+    "Bear Pelt": 1,
+    "Clay": 3,
+    "Glass": 6,
+    "Goat Horns": 9,
+    "Hinge": 16,
+    "Horker Tusk": 2,
+    "Iron Fittings": 29,
+    "Iron Ingot": 4,
+    "Leather Strips": 8,
+    "Lock": 5,
+    "Nails": 74,
+    "Quarried Stone": 26,
+    "Sabre Cat Pelt": 1,
+    "Sabre Cat Tooth": 2,
+    "Sawn Log": 61,
+    "Straw": 4,
+    "Wolf Pelt": 1
+   },
+   "items_counted": 43
+  },
+  "Wing:East:Library": {
+   "materials": {
+    "Clay": 9,
+    "Goat Horns": 7,
+    "Hinge": 10,
+    "Iron Fittings": 7,
+    "Iron Ingot": 2,
+    "Lock": 5,
+    "Nails": 78,
+    "Quarried Stone": 16,
+    "Sawn Log": 47
+   },
+   "items_counted": 26
+  },
+  "Wing:East:Kitchen": {
+   "materials": {
+    "Clay": 5,
+    "Goat Horns": 7,
+    "Hinge": 4,
+    "Horker Tusk": 2,
+    "Iron Fittings": 12,
+    "Iron Ingot": 11,
+    "Large Antlers": 1,
+    "Leather Strips": 2,
+    "Lock": 2,
+    "Nails": 56,
+    "Quarried Stone": 21,
+    "Sawn Log": 40
+   },
+   "items_counted": 33
+  },
+  "Wing:North:Alchemy Laboratory": {
+   "materials": {
+    "Clay": 9,
+    "Glass": 3,
+    "Goat Horns": 7,
+    "Hinge": 14,
+    "Iron Fittings": 15,
+    "Iron Ingot": 7,
+    "Leather Strips": 1,
+    "Lock": 7,
+    "Mudcrab Chitin": 2,
+    "Nails": 68,
+    "Quarried Stone": 16,
+    "Quicksilver Ingot": 1,
+    "Sawn Log": 44,
+    "Steel Ingot": 6
+   },
+   "items_counted": 34
+  },
+  "Wing:North:Trophy Room": {
+   "materials": {
+    "Clay": 13,
+    "Glass": 1,
+    "Goat Hide": 1,
+    "Goat Horns": 4,
+    "Hinge": 7,
+    "Horker Tusk": 2,
+    "Iron Fittings": 9,
+    "Iron Ingot": 3,
+    "Leather Strips": 2,
+    "Lock": 3,
+    "Nails": 51,
+    "Quarried Stone": 21,
+    "Sawn Log": 43
+   },
+   "items_counted": 30
+  },
+  "Wing:North:Storage Room": {
+   "materials": {
+    "Clay": 3,
+    "Glass": 4,
+    "Goat Hide": 1,
+    "Goat Horns": 2,
+    "Hinge": 27,
+    "Iron Fittings": 17,
+    "Iron Ingot": 5,
+    "Leather Strips": 3,
+    "Lock": 12,
+    "Mudcrab Chitin": 2,
+    "Nails": 79,
+    "Quarried Stone": 18,
+    "Sawn Log": 55,
+    "Steel Ingot": 3,
+    "Wolf Pelt": 1
+   },
+   "items_counted": 44
+  },
+  "Wing:West:Bedrooms": {
+   "materials": {
+    "Bear Pelt": 1,
+    "Clay": 3,
+    "Glass": 2,
+    "Goat Horns": 2,
+    "Hinge": 18,
+    "Iron Fittings": 14,
+    "Iron Ingot": 2,
+    "Leather Strips": 10,
+    "Lock": 8,
+    "Mudcrab Chitin": 2,
+    "Nails": 75,
+    "Quarried Stone": 18,
+    "Sawn Log": 53,
+    "Steel Ingot": 3,
+    "Straw": 4
+   },
+   "items_counted": 41
+  },
+  "Wing:West:Enchanter's Tower": {
+   "materials": {
+    "Clay": 9,
+    "Glass": 3,
+    "Goat Hide": 1,
+    "Goat Horns": 1,
+    "Gold Ingot": 1,
+    "Grand Soul Gem": 1,
+    "Hinge": 12,
+    "Iron Fittings": 10,
+    "Iron Ingot": 5,
+    "Leather Strips": 1,
+    "Lock": 5,
+    "Nails": 56,
+    "Quarried Stone": 17,
+    "Refined Moonstone": 1,
+    "Sawn Log": 41
+   },
+   "items_counted": 26
+  },
+  "Wing:West:Greenhouse": {
+   "materials": {
+    "Clay": 21,
+    "Glass": 6,
+    "Goat Hide": 2,
+    "Goat Horns": 6,
+    "Hinge": 10,
+    "Iron Fittings": 14,
+    "Iron Ingot": 4,
+    "Leather Strips": 4,
+    "Lock": 2,
+    "Mudcrab Chitin": 4,
+    "Nails": 76,
+    "Quarried Stone": 20,
+    "Sawn Log": 51
+   },
+   "items_counted": 33
+  }
+ },
+ "notes": [
+  "IDs/values NOT filled: UESP item pages (Skyrim:Sawn Log, Hearthfire Items, Miscellaneous Items) did not return FormIDs through the available fetch tool; no guesses made. 'plugin' is an educated assignment (HF-specific building items -> HearthFires.esm, vanilla items -> Skyrim.esm), plugin_verified=false for all.",
+  "Quantities were extracted via a summarising fetcher from UESP rows and each room's page-stated furnishing totals were cross-checked with python. Rooms matching page totals exactly: Small House (with barrels counted once), Main Hall construction, Entryway, South Room, North 1st level, Armory, Library, Alchemy Lab, Bedrooms, Enchanter's Tower, Greenhouse.",
+  "Policy: every listed furnishing row is counted as one recipe (the steward/full-furnish case). UESP's own totals merge some multi-location rows: Small House barrels (2 locations): sections value counts 2, page total counts 1 (+1 log, +1 nails, +1 iron ingot). Kitchen barrels (4 rows) -> section counts 4, page total counts 2 (+2 log, +2 nails, +2 iron ingot). Trophy Room barrels (2 rows) -> counts 2, page counts 1 (+1 log/nails/iron ingot). Cellar: my row sum has Sawn Log 45 / Nails 42 / Iron Ingot 14 vs page total 36/33/13 (cause unresolved, likely merged identical rows such as Wall Shelves and Barrels); Cellar furnishing figures therefore an upper bound. Subtract accordingly if only one of each variant is buildable.",
+  "North 2nd-level row 'Wall Shelves (3) (west)' read as Sawn Log 2 / Nails 1; page total implies Sawn Log 1, used 1.",
+  "Armory row 'Round Table and Chairs (2)' is flagged 'does not exist' on UESP and was excluded.",
+  "Storage Room: UESP page could not be fetched. Furnishings come from gamerguides.com (rows may include duplicate-looking entries, e.g. 7 chests, Washbasin and Wall Sconces in two sections), NOT cross-checked against a UESP total. Construction uses the Armory/Storage/Bedrooms pattern from UESP Skyrim:Architect (3 Clay, 6 Hinge, 3 Fittings, 3 Lock, 14 Nails, 18 Stone, 14 Logs); gamerguides' own Storage construction differed (17 logs, 16 nails) and was not used. Treat Storage Room as least reliable.",
+  "Bedrooms: UESP page could not be fetched; furnishings from gamerguides.com (matches its own totals 39 logs/61 nails etc.), construction identical to Armory pattern.",
+  "Small House: UESP Small_House_Layout gives Floor = 4 Quarried Stone (total stone 14); the Skyrim:Architect page says Floor 20 (total 30). The Layout figure (4) is used. Small House starting chest has 30 clay, 1 corundum ingot, 6 iron ingots, 30 stone; log pile 20 sawn logs.",
+  "Raw crafted-metal costs not included as materials: Hinge = 1 iron ingot per 2, Iron Fittings = 1 iron ingot, Lock = 1 iron + 1 corundum ingot, Nails = 1 iron ingot per 10 (UESP Hearthfire Items). The 'plus N Iron Ingots' figures on UESP pages are these crafting costs and are omitted; iron/steel/corundum shown are only those directly consumed by recipes.",
+  "Excluded: trophy mounts chosen at Trophy Bases (Trophy Room options like Bear, Dragon Skull etc., cost varies per choice), Creation Club content (Fishing Creation: Aquarium, Shrines, and cellar Coffin needing Vampire Dust), and the Hearthfire starting log pile/chest. Trophy Base recipes included: Large = 1 stone, 1 log, 2 clay; Small = 1 stone, 1 log, 1 clay (inferred so row sum matches the page's Quarried Stone 7 / Clay 10 totals; fetcher text said 'Large/Small Quarried Stone').",
+  "Wing assignment (verified on UESP Hearthfire Houses Material List and room pages): East = Armory, Kitchen, Library; North = Alchemy Laboratory, Storage Room, Trophy Room; West = Bedrooms, Enchanter's Tower, Greenhouse.",
+  "Construction patterns: Library, Alchemy Lab, Enchanter's Tower share one two-story structure (9 clay, 6 hinge, 3 fittings, 3 lock, 34 nails, 16 stone, 24 logs); Kitchen, Trophy Room, Greenhouse share another (3 clay, 4 hinge, 2 fittings, 2 lock, 20 nails, 14 stone, 18 logs); Armory, Storage Room, Bedrooms share a third (3 clay, 6 hinge, 3 fittings, 3 lock, 14 nails, 18 stone, 14 logs).",
+  "Exterior: 'Exterior' = items common to all three (Animal Pen 1 log; Armorer Workbench; Garden 1 log; Grindstone; Smelter; Stable) per UESP Skyrim:Architect. Per-manor unique item listed separately: Lakeview Apiary (2 logs, 1 nails, 2 straw), Windstad Fish Hatchery (3 stone, 3 logs, 4 nails), Heljarchen Mill (2 stone, 2 logs, 2 fittings). Windstad Smelter area also gets an anvil (no extra cost listed). Per-manor totals verified against UESP's manor exterior totals.",
+  "Main Hall = construction + Entryway + South Room + 1st-level North Room + 2nd-level North Rooms furnishings; the Entryway remodel itself costs nothing. Cellar structure (8 logs, 50 stone) is in 'Cellar' not 'Main Hall'.",
+  "Mammoth Tusk and Silver/Quicksilver: Mammoth Tusk and Leather did not appear in any recipe I could retrieve (listed for completeness only); Silver Ingot only appears in Shrines (excluded CC). Enchanter's Tower page was retrieved from UESP; Main Hall data came from UESP Skyrim:Cellar page (which contains the whole Main Hall).",
+  "Not retrieved at all: Skyrim:Homestead, Skyrim:Construction, Hearthfire:* pages (client errors / proxy blocked en.uesp.net direct curl; some mirrors needed approval that was not granted)."
+ ]
+}

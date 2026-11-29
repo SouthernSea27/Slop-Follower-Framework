@@ -73,4 +73,8 @@ namespace SFF::Training
 	std::vector<ShoutRow> TeachableShouts(RE::Actor* a_follower);
 	void TeachShout(RE::FormID a_follower, RE::FormID a_shout);
 	void ForgetShout(RE::FormID a_follower, RE::FormID a_shout);
+
+	// Optional cheat: vanilla trainers lose the per-level limit and teach up to 100.
+	// Originals are kept and put back when it's turned off.
+	void ApplyVanillaLimits(bool a_noLimits);
 }

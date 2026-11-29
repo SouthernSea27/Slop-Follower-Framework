@@ -408,7 +408,7 @@ namespace SFF
 		auto* actor = f->Actor();
 		if (!actor || actor->IsDead()) return;
 		if (f->Away()) {
-			Notify(Note::kSummon, fmt::format("{} is away selling loot and can't hear you.", f->name));
+			Notify(Note::kSummon, fmt::format("{} is away on a trip to town and can't hear you.", f->name));
 			return;
 		}
 		if (f->waiting || f->heldOutside) {
@@ -987,6 +987,12 @@ namespace SFF
 			W(a, f.tripCity);
 			W(a, f.tripReturnDay);
 			W(a, f.tripGold);
+			W(a, f.tripKind);
+			W(a, static_cast<std::uint32_t>(f.tripItems.size()));
+			for (auto& [id, n] : f.tripItems) {
+				W(a, id);
+				W(a, n);
+			}
 		}
 	}
 
@@ -994,7 +1000,7 @@ namespace SFF
 	{
 		std::scoped_lock l(lock_);
 		list_.clear();
-		if (a_version < 1 || a_version > 8) {
+		if (a_version < 1 || a_version > 9) {
 			logger::warn("Unknown roster record version {}", a_version);
 			return;
 		}
@@ -1060,6 +1066,16 @@ namespace SFF
 					R(a, f.tripReturnDay);
 					R(a, f.tripGold);
 					if (f.tripCity >= Selling::kCityCount) f.tripCity = -1;
+				}
+				if (a_version >= 9) {
+					R(a, f.tripKind);
+					std::uint32_t ni = 0;
+					R(a, ni);
+					for (std::uint32_t k = 0; k < ni; ++k) {
+						RE::FormID iid = 0;
+						std::int32_t cnt = 0;
+						if (R(a, iid) && R(a, cnt) && a->ResolveFormID(iid, iid)) f.tripItems.emplace_back(iid, cnt);
+					}
 				}
 			} else {
 				// Old single "Behaviour" preset -> separate settings

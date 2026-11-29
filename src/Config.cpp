@@ -1,4 +1,5 @@
 #include "Config.h"
+#include "Training.h"
 #include "Forms.h"
 #include "Horses.h"
 
@@ -102,6 +103,8 @@ namespace SFF
 		Get(kv, "Optional.RecruitAnyone", recruitAnyone);
 		Get(kv, "Optional.GrantRecruitPower", grantRecruitPower);
 		Get(kv, "Optional.SellTrips", sellTrips);
+		Get(kv, "Optional.NoTrainingLimits", noTrainingLimits);
+		Get(kv, "Optional.HearthfireSupplyRuns", hfSupplyRuns);
 		essentialStatus = std::clamp(essentialStatus, 0, static_cast<std::int32_t>(std::size(EssentialNames)) - 1);
 		interiorFollowers = std::clamp(interiorFollowers, 0, 99);
 		Get(kv, "Movement.CatchUpDistance", catchUpDistance);
@@ -291,7 +294,9 @@ namespace SFF
 		  << "InteriorFollowers=" << interiorFollowers << "\n"
 		  << "RecruitAnyone=" << b(recruitAnyone) << " ; recruit any NPC with a hotkey or the Recruit power\n"
 		  << "GrantRecruitPower=" << b(grantRecruitPower) << "\n"
-		  << "SellTrips=" << b(sellTrips) << " ; send followers to a city to sell loot\n\n";
+		  << "SellTrips=" << b(sellTrips) << " ; send followers to a city to sell loot\n"
+		  << "NoTrainingLimits=" << b(noTrainingLimits) << " ; cheat: no limits on training or teaching, gold costs unchanged\n"
+		  << "HearthfireSupplyRuns=" << b(hfSupplyRuns) << " ; cheat: send followers to buy Hearthfire building materials\n\n";
 		o << "[Salary]\n"
 		  << "Enabled=" << b(salary) << "\n"
 		  << "Scope=" << static_cast<std::int32_t>(salaryScope) << " ; 0 all, 1 hirelings only, 2 non-hirelings\n"
@@ -339,5 +344,6 @@ namespace SFF
 			grant(f.recruitPower, recruitAnyone && grantRecruitPower);
 		}
 		Horses::Sync();
+		Training::ApplyVanillaLimits(noTrainingLimits);
 	}
 }

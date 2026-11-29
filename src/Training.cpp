@@ -20,6 +20,8 @@ namespace SFF::Training
 			return it != counts.end() ? it->second : 0;
 		}
 
+		bool NoLimits() { return Config().noTrainingLimits; }
+
 		const char* SchoolName(RE::ActorValue a_av)
 		{
 			for (auto& s : Skills) {
@@ -41,7 +43,7 @@ namespace SFF::Training
 
 	std::int32_t TrainingsLeftThisLevel()
 	{
-		if (!Config().vanillaTrainingLimit) return 999;
+		if (NoLimits() || !Config().vanillaTrainingLimit) return 999;
 		RollLevelCounters();
 		return std::max(0, kVanillaTrainingsPerLevel - Roster::Get().trainCount);
 	}
@@ -52,6 +54,7 @@ namespace SFF::Training
 		std::scoped_lock l(r.Mutex());
 		auto* f = r.Find(a_follower);
 		if (!f) return 0;
+		if (NoLimits()) return 999;
 		const auto lvl = RE::PlayerCharacter::GetSingleton()->GetLevel();
 		if (f->teachLevel != lvl) return Config().teachPerLevel;
 		return std::max(0, Config().teachPerLevel - f->teachCount);
@@ -67,7 +70,7 @@ namespace SFF::Training
 		for (std::size_t i = 0; i < std::size(Skills); ++i) {
 			const float p = pav->GetBaseActorValue(Skills[i].av);
 			const float f = fav->GetActorValue(Skills[i].av);
-			if (f > p && p < kSkillCap) {
+			if ((f > p || NoLimits()) && p < kSkillCap) {
 				rows.push_back({ i, p, f, static_cast<std::int32_t>(Config().trainingCostPerLevel * p) });
 			}
 		}
@@ -84,7 +87,7 @@ namespace SFF::Training
 		for (std::size_t i = 0; i < std::size(Skills); ++i) {
 			const float p = pav->GetBaseActorValue(Skills[i].av);
 			const float f = fav->GetActorValue(Skills[i].av);
-			if (p > f && f < kSkillCap) {
+			if ((p > f || NoLimits()) && f < kSkillCap) {
 				rows.push_back({ i, p, f, 0 });
 			}
 		}
@@ -111,7 +114,7 @@ namespace SFF::Training
 			row.school = mgef ? SchoolName(mgef->GetMagickSkill()) : "None";
 			row.minSkill = mgef ? mgef->GetMinimumSkillLevel() : 0;
 			row.allowed = true;
-			if (Config().teachSpellsRequireSkill && mgef && mgef->GetMagickSkill() != RE::ActorValue::kNone) {
+			if (Config().teachSpellsRequireSkill && !NoLimits() && mgef && mgef->GetMagickSkill() != RE::ActorValue::kNone) {
 				const float skill = fav->GetActorValue(mgef->GetMagickSkill());
 				if (skill < static_cast<float>(row.minSkill)) {
 					row.allowed = false;
@@ -150,7 +153,7 @@ namespace SFF::Training
 		const auto& sk = Skills[a_skill];
 		const float p = player->AsActorValueOwner()->GetBaseActorValue(sk.av);
 		const float fl = actor->AsActorValueOwner()->GetActorValue(sk.av);
-		if (fl <= p) {
+		if (p >= kSkillCap || (fl <= p && !NoLimits())) {
 			Notify(Note::kTraining, fmt::format("{} has nothing left to teach you in {}.", f->name, sk.label));
 			return;
 		}
@@ -181,14 +184,15 @@ namespace SFF::Training
 			f->teachLevel = lvl;
 			f->teachCount = 0;
 		}
-		if (f->teachCount >= Config().teachPerLevel) {
+		if (!NoLimits() && f->teachCount >= Config().teachPerLevel) {
 			Notify(Note::kTraining, fmt::format("{} needs time to practise before learning more.", f->name));
 			return;
 		}
 		const auto& sk = Skills[a_skill];
 		const float p = player->AsActorValueOwner()->GetBaseActorValue(sk.av);
 		auto* fav = actor->AsActorValueOwner();
-		if (fav->GetActorValue(sk.av) >= p) {
+		const float cur = fav->GetActorValue(sk.av);
+		if (cur >= kSkillCap || (cur >= p && !NoLimits())) {
 			Notify(Note::kTraining, fmt::format("You have nothing left to teach {} in {}.", f->name, sk.label));
 			return;
 		}
@@ -200,6 +204,41 @@ namespace SFF::Training
 #endif
 		++f->teachCount;
 		Notify(Note::kTraining, fmt::format("You taught {} some {}.", f->name, sk.label));
+	}
+
+	// ---------------------------------------------------------------- vanilla trainers
+
+	void ApplyVanillaLimits(bool a_noLimits)
+	{
+		static std::unordered_map<RE::TESClass*, std::uint8_t> s_classMax;  // originals
+		static std::optional<std::int32_t>                     s_perLevel;
+		static bool                                            s_applied = false;
+		if (a_noLimits == s_applied) return;
+
+		auto* gs = RE::GameSettingCollection::GetSingleton();
+		auto* perLevel = gs ? gs->GetSetting("iTrainingNumAllowedPerLevel") : nullptr;
+		auto* dh = RE::TESDataHandler::GetSingleton();
+		if (a_noLimits) {
+			if (perLevel) {
+				s_perLevel = perLevel->data.i;
+				perLevel->data.i = 9999;
+			}
+			if (dh) {
+				for (auto* c : dh->GetFormArray<RE::TESClass>()) {
+					if (!c || c->data.maximumTrainingLevel == 0) continue;  // not a trainer class
+					s_classMax[c] = c->data.maximumTrainingLevel;
+					c->data.maximumTrainingLevel = 100;
+				}
+			}
+			logger::info("No training limits: on ({} trainer classes raised to 100)", s_classMax.size());
+		} else {
+			if (perLevel && s_perLevel) perLevel->data.i = *s_perLevel;
+			for (auto& [c, v] : s_classMax) c->data.maximumTrainingLevel = v;
+			s_classMax.clear();
+			s_perLevel.reset();
+			logger::info("No training limits: off (vanilla trainer limits restored)");
+		}
+		s_applied = a_noLimits;
 	}
 
 	// ---------------------------------------------------------------- shouts (experimental)

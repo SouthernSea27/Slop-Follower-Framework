@@ -31,6 +31,8 @@ namespace SFF
 		std::int32_t tripCity{ -1 };         // selling trip: index into Selling::kCities, -1 = not away
 		float        tripReturnDay{ 0.0f };  // GameDaysPassed when they come back
 		std::int32_t tripGold{ 0 };          // what the loot sold for
+		std::int32_t tripKind{ 0 };          // 0 = selling loot, 1 = buying Hearthfire supplies
+		std::vector<std::pair<RE::FormID, std::int32_t>> tripItems;  // supplies they bring back
 		[[nodiscard]] bool Away() const { return tripCity >= 0; }
 
 		// Bookkeeping

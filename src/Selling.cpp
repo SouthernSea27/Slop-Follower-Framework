@@ -20,39 +20,11 @@ namespace SFF::Selling
 			return loc;
 		}
 
-		RE::TESObjectREFR* CityMarker(int a_city)
-		{
-			auto* loc = CityLocation(a_city);
-			return loc ? loc->worldLocMarker.get().get() : nullptr;
-		}
-
 		float Setting(const char* a_name, float a_default)
 		{
 			auto* gs = RE::GameSettingCollection::GetSingleton();
 			auto* s = gs ? gs->GetSetting(a_name) : nullptr;
 			return s ? s->GetFloat() : a_default;
-		}
-
-		// Vanilla barter: buying costs value x (fBarterMax .. fBarterMin by Speech 0..100),
-		// selling pays value / that same factor.
-		float Divisor(std::int32_t a_speech)
-		{
-			const float hi = Setting("fBarterMax", 3.3f), lo = Setting("fBarterMin", 2.0f);
-			const float t = std::clamp(static_cast<float>(a_speech), 0.0f, 100.0f) / 100.0f;
-			return std::max(1.0f, hi - (hi - lo) * t);
-		}
-
-		// Round trip in game hours from where you are: walking there and back plus a few
-		// hours at the market. 0 if the city can't be found.
-		float TripHours(int a_city, RE::PlayerCharacter* a_player)
-		{
-			auto* marker = CityMarker(a_city);
-			if (!marker) return 0.0f;
-			float oneWay = 10.0f;  // you're indoors or in another worldspace
-			if (a_player && a_player->GetWorldspace() && a_player->GetWorldspace() == marker->GetWorldspace()) {
-				oneWay = std::clamp(a_player->GetPosition().GetDistance(marker->GetPosition()) / 15000.0f, 1.0f, 24.0f);
-			}
-			return oneWay * 2.0f + 3.0f;
 		}
 
 		std::string KindOf(RE::TESBoundObject* a_obj)
@@ -111,10 +83,27 @@ namespace SFF::Selling
 			return rows;
 		}
 
+		// Supplies they bought go straight to you.
+		std::int32_t DeliverItems(Follower& a_f, RE::PlayerCharacter* a_player)
+		{
+			std::int32_t pieces = 0;
+			for (auto& [id, n] : a_f.tripItems) {
+				auto* obj = RE::TESForm::LookupByID<RE::TESBoundObject>(id);
+				if (!obj || n <= 0) continue;
+				a_player->AddObjectToContainer(obj, nullptr, n, nullptr);
+				pieces += n;
+			}
+			a_f.tripItems.clear();
+			return pieces;
+		}
+
 		void ReturnHome(Follower& a_f, RE::Actor* a_actor, RE::PlayerCharacter* a_player)
 		{
 			const auto city = (a_f.tripCity >= 0 && a_f.tripCity < kCityCount) ? kCities[a_f.tripCity].name : "the city";
 			const auto gold = a_f.tripGold;
+			const auto kind = a_f.tripKind;
+			const auto pieces = kind == 1 ? DeliverItems(a_f, a_player) : 0;
+			a_f.tripKind = 0;
 			a_f.tripCity = -1;
 			a_f.tripGold = 0;
 			a_f.tripReturnDay = 0.0f;
@@ -127,6 +116,11 @@ namespace SFF::Selling
 			pos.y -= std::cos(z) * 160.0f;
 			a_actor->SetPosition(pos, true);
 			Roster::Get().RefreshPackages(a_f.refID);
+			if (kind == 1) {
+				Notify(Note::kGold, fmt::format("{} is back from {} with the Hearthfire supplies ({} items).", a_f.name, city, pieces));
+				logger::info("{} returned from {} with {} supply items", a_f.name, city, pieces);
+				return;
+			}
 			if (auto* g = Forms::Get().gold; g && gold > 0) {
 				a_player->AddObjectToContainer(g, nullptr, gold, nullptr);
 				Native::PlayFormSound(Native::kGoldUpSound);
@@ -134,6 +128,34 @@ namespace SFF::Selling
 			Notify(Note::kGold, fmt::format("{} is back from {} with {} gold.", a_f.name, city, gold));
 			logger::info("{} returned from {} with {} gold", a_f.name, city, gold);
 		}
+	}
+
+	RE::TESObjectREFR* CityMarker(int a_city)
+	{
+		auto* loc = CityLocation(a_city);
+		return loc ? loc->worldLocMarker.get().get() : nullptr;
+	}
+
+	// Vanilla barter: buying costs value x (fBarterMax .. fBarterMin by Speech 0..100),
+	// selling pays value / that same factor.
+	float Divisor(std::int32_t a_speech)
+	{
+		const float hi = Setting("fBarterMax", 3.3f), lo = Setting("fBarterMin", 2.0f);
+		const float t = std::clamp(static_cast<float>(a_speech), 0.0f, 100.0f) / 100.0f;
+		return std::max(1.0f, hi - (hi - lo) * t);
+	}
+
+	// Round trip in game hours from where you are: walking there and back plus a few
+	// hours at the market. 0 if the city can't be found.
+	float TripHours(int a_city, RE::PlayerCharacter* a_player)
+	{
+		auto* marker = CityMarker(a_city);
+		if (!marker) return 0.0f;
+		float oneWay = 10.0f;  // you're indoors or in another worldspace
+		if (a_player && a_player->GetWorldspace() && a_player->GetWorldspace() == marker->GetWorldspace()) {
+			oneWay = std::clamp(a_player->GetPosition().GetDistance(marker->GetPosition()) / 15000.0f, 1.0f, 24.0f);
+		}
+		return oneWay * 2.0f + 3.0f;
 	}
 
 	std::int32_t Price(std::int32_t a_value, std::int32_t a_count, float a_divisor)
@@ -160,6 +182,7 @@ namespace SFF::Selling
 				s.awayCity = f->tripCity < kCityCount ? kCities[f->tripCity].name : "a city";
 				s.hoursLeft = std::max(0.0f, (f->tripReturnDay - GameDaysPassed()) * 24.0f);
 				s.awayGold = f->tripGold;
+				s.awayKind = f->tripKind;
 			}
 		}
 		if (!s.away) s.rows = Rows(Storage::Get(Storage::Chest::kSale, false));
@@ -202,6 +225,7 @@ namespace SFF::Selling
 		}
 
 		f->tripCity = a_city;
+		f->tripKind = 0;
 		f->tripGold = gold;
 		f->tripReturnDay = GameDaysPassed() + hours / 24.0f;
 		actor->MoveTo(marker);  // they really are in the city while away
@@ -223,6 +247,14 @@ namespace SFF::Selling
 	{
 		if (a_f.tripCity < 0) return;
 		auto* player = RE::PlayerCharacter::GetSingleton();
+		if (a_f.tripKind == 1) {
+			const auto pieces = player ? DeliverItems(a_f, player) : 0;
+			Notify(Note::kGold, fmt::format("{} sends you the Hearthfire supplies ({} items).", a_f.name, pieces));
+			a_f.tripKind = 0;
+			a_f.tripCity = -1;
+			a_f.tripGold = 0;
+			return;
+		}
 		if (auto* g = Forms::Get().gold; g && player && a_f.tripGold > 0) {
 			player->AddObjectToContainer(g, nullptr, a_f.tripGold, nullptr);
 			Notify(Note::kGold, fmt::format("{} sends you the {} gold from the sale.", a_f.name, a_f.tripGold));
