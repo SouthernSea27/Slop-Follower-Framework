@@ -206,41 +206,6 @@ namespace SFF::Training
 		Notify(Note::kTraining, fmt::format("You taught {} some {}.", f->name, sk.label));
 	}
 
-	// ---------------------------------------------------------------- vanilla trainers
-
-	void ApplyVanillaLimits(bool a_noLimits)
-	{
-		static std::unordered_map<RE::TESClass*, std::uint8_t> s_classMax;  // originals
-		static std::optional<std::int32_t>                     s_perLevel;
-		static bool                                            s_applied = false;
-		if (a_noLimits == s_applied) return;
-
-		auto* gs = RE::GameSettingCollection::GetSingleton();
-		auto* perLevel = gs ? gs->GetSetting("iTrainingNumAllowedPerLevel") : nullptr;
-		auto* dh = RE::TESDataHandler::GetSingleton();
-		if (a_noLimits) {
-			if (perLevel) {
-				s_perLevel = perLevel->data.i;
-				perLevel->data.i = 9999;
-			}
-			if (dh) {
-				for (auto* c : dh->GetFormArray<RE::TESClass>()) {
-					if (!c || c->data.maximumTrainingLevel == 0) continue;  // not a trainer class
-					s_classMax[c] = c->data.maximumTrainingLevel;
-					c->data.maximumTrainingLevel = 100;
-				}
-			}
-			logger::info("No training limits: on ({} trainer classes raised to 100)", s_classMax.size());
-		} else {
-			if (perLevel && s_perLevel) perLevel->data.i = *s_perLevel;
-			for (auto& [c, v] : s_classMax) c->data.maximumTrainingLevel = v;
-			s_classMax.clear();
-			s_perLevel.reset();
-			logger::info("No training limits: off (vanilla trainer limits restored)");
-		}
-		s_applied = a_noLimits;
-	}
-
 	// ---------------------------------------------------------------- shouts (experimental)
 
 	namespace

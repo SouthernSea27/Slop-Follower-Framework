@@ -176,7 +176,7 @@ namespace SFF
 		bool         recruitAnyone{ false };      // recruit any NPC with a hotkey or a power
 		bool         grantRecruitPower{ true };   // the Recruit power (with recruitAnyone)
 		bool         sellTrips{ false };          // send followers to a city to sell loot
-		bool         noTrainingLimits{ false };   // cheat: every training/teaching limit off (gold costs stay)
+		bool         noTrainingLimits{ false };   // cheat: every follower training/teaching limit off (gold costs stay)
 		bool         hfSupplyRuns{ false };       // cheat: send followers to buy Hearthfire building materials
 
 		// Salary

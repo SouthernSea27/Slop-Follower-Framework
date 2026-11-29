@@ -954,9 +954,8 @@ namespace SFF::UI
 
 			ImGuiMCP::SeparatorText("Cheats");
 			Check("No training limits", &c.noTrainingLimits,
-				"Removes every limit on training and teaching; gold costs stay the same. Followers can train you in any skill and you can teach them any "
-				"skill, up to 100, as often as you like, and spells can be taught whatever the follower's skill. Vanilla trainers also lose the "
-				"5-per-level limit and teach up to 100. Turning it off puts the vanilla trainer limits back.");
+				"Removes every limit on training with and teaching followers; gold costs stay the same. Followers can train you in any skill and you can "
+				"teach them any skill, up to 100, as often as you like, and spells can be taught whatever the follower's skill. Other trainers are not affected.");
 			Check("Hearthfire supply runs", &c.hfSupplyRuns,
 				"Adds \"Buy supplies...\" to each follower's page and to the activation menu. Pick building materials (quarried stone, clay, sawn logs, "
 				"nails, hinges, iron fittings, locks, glass, straw and the rest) or fill in what a homestead needs, pay up front at merchant prices set "

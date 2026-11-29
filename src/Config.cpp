@@ -1,5 +1,4 @@
 #include "Config.h"
-#include "Training.h"
 #include "Forms.h"
 #include "Horses.h"
 
@@ -344,6 +343,5 @@ namespace SFF
 			grant(f.recruitPower, recruitAnyone && grantRecruitPower);
 		}
 		Horses::Sync();
-		Training::ApplyVanillaLimits(noTrainingLimits);
 	}
 }
