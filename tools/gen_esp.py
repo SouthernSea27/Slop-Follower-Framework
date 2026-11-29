@@ -16,7 +16,7 @@ SEQ_PATH = os.path.join(OUT_DIR, "Seq", "SFF.seq")
 
 FORM_VERSION = 44
 TES4_FLAGS = 0x200          # ESL only
-NEXT_OBJECT_ID = 0x81B
+NEXT_OBJECT_ID = 0x81D
 INCLUDE_EMPTY_OTFT_INAM = False   # toggle: UESP does not say whether an empty INAM is valid
 
 # ---------------------------------------------------------------- FormIDs (table)
@@ -37,6 +37,8 @@ ID = dict(
     SPEL_SummonSpell=L(0x817),
     MGEF_Recruit=L(0x819),
     SPEL_Recruit=L(0x81A),
+    CONT_Sale=L(0x81B),
+    CONT_Uniform=L(0x81C),
 )
 DELIVERY_SELF, DELIVERY_TARGET_ACTOR = 0, 3
 FACTION_POTENTIAL_FOLLOWER = S(0x0005C84D)
@@ -152,6 +154,12 @@ def mgef(edid, fid, name, desc, skill=-1, base_cost=0.0, skill_mult=0.0, deliver
     return Record("MGEF", fid, [sub("EDID", zstr(edid)), sub("FULL", zstr(name)), sub("DATA", data),
                                 sub("DNAM", zstr(desc))])
 
+def cont(edid, fid, name):
+    # No model: SFF places one invisible reference and opens it from its menus.
+    # DATA: flags (0 = no respawn), weight.
+    return Record("CONT", fid, [sub("EDID", zstr(edid)), sub("OBND", b"\0" * 12), sub("FULL", zstr(name)),
+                                sub("DATA", struct.pack("<Bf", 0, 0.0))])
+
 def spel(edid, fid, name, desc, effect, spell_type=3, cost=0, charge=0.0, equip=None, delivery=DELIVERY_SELF):
     # SPIT: cost, flags (0x1 = not auto-calc), type (0 spell, 3 lesser power), charge time,
     # cast type (1 fire and forget), delivery (0 self), cast duration, range, half-cost perk
@@ -192,10 +200,12 @@ def build():
                  spel("SFF_RecruitPower", ID["SPEL_Recruit"], "Recruit",
                       "Asks the person you're looking at to follow you.", ID["MGEF_Recruit"],
                       delivery=DELIVERY_TARGET_ACTOR)]
-    # canonical TES5 top-level order (xEdit wbRecordsOrder): FACT MGEF SPEL QUST PACK OTFT
+    cont_recs = [cont("SFF_SaleChest", ID["CONT_Sale"], "Loot to sell"),
+                 cont("SFF_UniformChest", ID["CONT_Uniform"], "Party uniform")]
+    # canonical TES5 top-level order (xEdit wbRecordsOrder): FACT MGEF SPEL CONT QUST PACK OTFT
     # The (now empty) quest is kept so existing saves and the SEQ file stay consistent.
     return [Group("FACT", 0, fact_recs), Group("MGEF", 0, mgef_recs),
-            Group("SPEL", 0, spel_recs), Group("QUST", 0, qust_recs), Group("PACK", 0, [pack_follow_riding()]),
+            Group("SPEL", 0, spel_recs), Group("CONT", 0, cont_recs), Group("QUST", 0, qust_recs), Group("PACK", 0, [pack_follow_riding()]),
             Group("OTFT", 0, otft_recs)]
 
 def main():

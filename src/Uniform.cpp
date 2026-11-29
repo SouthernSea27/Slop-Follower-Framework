@@ -2,6 +2,7 @@
 #include "Config.h"
 #include "Forms.h"
 #include "Roster.h"
+#include "Storage.h"
 
 namespace SFF::Uniform
 {
@@ -131,12 +132,34 @@ namespace SFF::Uniform
 			a_actor->AddObjectToContainer(a_obj, xl, n, nullptr);
 		}
 
+		// The uniform is what's in the uniform chest: one piece per distinct item (an
+		// enchanted or tempered copy counts as its own piece).
 		std::vector<std::pair<RE::TESBoundObject*, Template>> PieceForms()
 		{
 			std::vector<std::pair<RE::TESBoundObject*, Template>> out;
-			std::scoped_lock l(g_lock);
-			for (auto& t : g_pieces) {
-				if (auto* o = RE::TESForm::LookupByID<RE::TESBoundObject>(t.base)) out.emplace_back(o, t);
+			auto* chest = Storage::Get(Storage::Chest::kUniform, false);
+			if (!chest) return out;
+			auto inv = chest->GetInventory([](RE::TESBoundObject& o) { return Eligible(&o); });
+			auto add = [&](RE::TESBoundObject* o, const Template& t) {
+				if (std::ranges::none_of(out, [&](auto& p) { return p.second.Same(t); })) out.emplace_back(o, t);
+			};
+			for (auto& [obj, data] : inv) {
+				if (data.first <= 0) continue;
+				std::int32_t custom = 0;
+				if (data.second && data.second->extraLists) {
+					for (auto* xl : *data.second->extraLists) {
+						if (!xl) continue;
+						auto t = FromExtra(obj, xl);
+						if (t.Plain()) continue;
+						custom += std::max<std::int32_t>(1, xl->GetCount());
+						add(obj, t);
+					}
+				}
+				if (data.first > custom) {
+					Template plain;
+					plain.base = obj->GetFormID();
+					add(obj, plain);
+				}
 			}
 			return out;
 		}
@@ -204,49 +227,6 @@ namespace SFF::Uniform
 				s.slotClashes.push_back(fmt::format("slot {}: {}", bit + 30, list));
 			}
 		}
-
-		auto inUniform = [&](const Template& t) {
-			return std::ranges::any_of(forms, [&](auto& p) { return p.second.Same(t); });
-		};
-
-		auto inv = player->GetInventory([](RE::TESBoundObject& o) { return Eligible(&o); });
-		for (auto& [obj, data] : inv) {
-			if (data.first <= 0) continue;
-			// One row per distinct special instance, plus one for the plain ones.
-			std::vector<std::pair<Template, std::int32_t>> variants;
-			std::int32_t custom = 0;
-			if (data.second && data.second->extraLists) {
-				for (auto* xl : *data.second->extraLists) {
-					if (!xl) continue;
-					auto t = FromExtra(obj, xl);
-					if (t.Plain()) continue;
-					const auto n = std::max<std::int32_t>(1, xl->GetCount());
-					custom += n;
-					auto it = std::ranges::find_if(variants, [&](auto& v) { return v.first.Same(t); });
-					if (it != variants.end()) it->second += n; else variants.emplace_back(t, n);
-				}
-			}
-			if (data.first > custom) {
-				Template plain;
-				plain.base = obj->GetFormID();
-				variants.emplace_back(plain, data.first - custom);
-			}
-			for (auto& [t, n] : variants) {
-				InventoryRow row;
-				row.tmpl = t;
-				row.item = obj->GetFormID();
-				row.name = DisplayName(obj, t);
-				row.kind = Kind(obj);
-				row.detail = Describe(t);
-				row.value = CopyValue(obj, t);
-				row.count = n;
-				row.inUniform = inUniform(t);
-				s.inventory.push_back(std::move(row));
-			}
-		}
-		std::ranges::sort(s.inventory, [](const InventoryRow& a, const InventoryRow& b) {
-			return a.kind == b.kind ? a.name < b.name : a.kind < b.kind;
-		});
 
 		auto& r = Roster::Get();
 		std::scoped_lock l(r.Mutex());
@@ -362,7 +342,8 @@ namespace SFF::Uniform
 		}
 	}
 
-	// Record 'UNIF' v2: count, then per piece: base, enchantment, charge, health, name length + bytes.
+	// Record 'UNIF' v2 (the old picked-piece list; the uniform now comes from the uniform
+	// chest, but the record is kept so older saves load cleanly): count, then per piece: base, enchantment, charge, health, name length + bytes.
 	void Save(SKSE::SerializationInterface* a)
 	{
 		std::scoped_lock l(g_lock);

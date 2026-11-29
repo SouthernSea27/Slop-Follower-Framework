@@ -2,6 +2,7 @@
 #include "Config.h"
 #include "Forms.h"
 #include "Native.h"
+#include "Storage.h"
 
 namespace SFF::Selling
 {
@@ -88,13 +89,7 @@ namespace SFF::Selling
 			}
 		}
 
-		RE::Actor* Source(RE::FormID a_follower, bool a_fromFollower)
-		{
-			if (a_fromFollower) return RE::TESForm::LookupByID<RE::Actor>(a_follower);
-			return RE::PlayerCharacter::GetSingleton();
-		}
-
-		std::vector<Row> Rows(RE::Actor* a_from)
+		std::vector<Row> Rows(RE::TESObjectREFR* a_from)
 		{
 			std::vector<Row> rows;
 			if (!a_from) return rows;
@@ -146,11 +141,10 @@ namespace SFF::Selling
 		return static_cast<std::int32_t>(std::floor(static_cast<float>(a_value) / a_divisor)) * a_count;
 	}
 
-	Snapshot Build(RE::FormID a_follower, bool a_fromFollower)
+	Snapshot Build(RE::FormID a_follower)
 	{
 		Snapshot s;
 		s.follower = a_follower;
-		s.fromFollower = a_fromFollower;
 		auto* actor = RE::TESForm::LookupByID<RE::Actor>(a_follower);
 		auto* player = RE::PlayerCharacter::GetSingleton();
 		if (!actor || !player) return s;
@@ -168,18 +162,18 @@ namespace SFF::Selling
 				s.awayGold = f->tripGold;
 			}
 		}
-		if (!s.away) s.rows = Rows(Source(a_follower, a_fromFollower));
+		if (!s.away) s.rows = Rows(Storage::Get(Storage::Chest::kSale, false));
 		return s;
 	}
 
-	void Send(RE::FormID a_follower, bool a_fromFollower, const std::vector<std::pair<RE::FormID, std::int32_t>>& a_items, int a_city)
+	void Send(RE::FormID a_follower, int a_city)
 	{
 		auto& r = Roster::Get();
 		std::scoped_lock l(r.Mutex());
 		auto* f = r.Find(a_follower);
 		auto* actor = f ? f->Actor() : nullptr;
 		auto* player = RE::PlayerCharacter::GetSingleton();
-		if (!f || !actor || !player || f->tripCity >= 0 || a_items.empty()) return;
+		if (!f || !actor || !player || f->tripCity >= 0) return;
 		if (actor->IsInCombat() || player->IsInCombat()) {
 			Notify(Note::kAlways, fmt::format("{} can't leave in the middle of a fight.", f->name));
 			return;
@@ -190,23 +184,22 @@ namespace SFF::Selling
 			Notify(Note::kAlways, "That city can't be found (a mod may have changed it).");
 			return;
 		}
-		auto* from = Source(a_follower, a_fromFollower);
-		if (!from) return;
+		auto* chest = Storage::Get(Storage::Chest::kSale, false);
 		const float divisor = Divisor(static_cast<std::int32_t>(actor->AsActorValueOwner()->GetActorValue(AV::kSpeech)));
 
-		// Take the loot, using the current counts and values.
-		const auto rows = Rows(from);
+		// They take everything in the sale chest.
 		std::int32_t gold = 0, pieces = 0;
-		for (auto& [id, want] : a_items) {
-			auto it = std::ranges::find_if(rows, [id](const Row& x) { return x.item == id; });
-			auto* obj = RE::TESForm::LookupByID<RE::TESBoundObject>(id);
-			if (it == rows.end() || !obj || want <= 0) continue;
-			const auto n = std::min(want, it->count);
-			from->RemoveItem(obj, n, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
-			gold += Price(it->value, n, divisor);
-			pieces += n;
+		for (auto& row : Rows(chest)) {
+			auto* obj = RE::TESForm::LookupByID<RE::TESBoundObject>(row.item);
+			if (!obj) continue;
+			chest->RemoveItem(obj, row.count, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+			gold += Price(row.value, row.count, divisor);
+			pieces += row.count;
 		}
-		if (pieces == 0) return;
+		if (pieces == 0) {
+			Notify(Note::kAlways, "The sale chest is empty.");
+			return;
+		}
 
 		f->tripCity = a_city;
 		f->tripGold = gold;

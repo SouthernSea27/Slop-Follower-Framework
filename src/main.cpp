@@ -4,6 +4,7 @@
 #include "Forms.h"
 #include "Hooks.h"
 #include "Protection.h"
+#include "Storage.h"
 #include "Roster.h"
 #include "UI.h"
 #include "Uniform.h"
@@ -13,6 +14,7 @@ namespace
 	constexpr std::uint32_t kSerializationID = 'SFFW';
 	constexpr std::uint32_t kRosterRecord = 'ROST';
 	constexpr std::uint32_t kRosterVersion = 8;
+	constexpr std::uint32_t kStorageRecord = 'CHST';
 	constexpr std::uint32_t kUniformRecord = 'UNIF';
 
 	std::atomic<bool> g_inGame{ false };
@@ -92,6 +94,9 @@ namespace
 		if (a_intfc->OpenRecord(kUniformRecord, 2)) {
 			SFF::Uniform::Save(a_intfc);
 		}
+		if (a_intfc->OpenRecord(kStorageRecord, 1)) {
+			SFF::Storage::Save(a_intfc);
+		}
 	}
 
 	void OnLoad(SKSE::SerializationInterface* a_intfc)
@@ -102,6 +107,8 @@ namespace
 				SFF::Roster::Get().Load(a_intfc, version, length);
 			} else if (type == kUniformRecord) {
 				SFF::Uniform::Load(a_intfc, version);
+			} else if (type == kStorageRecord) {
+				SFF::Storage::Load(a_intfc, version);
 			}
 		}
 	}
@@ -111,6 +118,7 @@ namespace
 		SFF::Roster::Get().Revert();
 		SFF::Events::ResetCellTracking();
 		SFF::Uniform::Revert();
+		SFF::Storage::Revert();
 	}
 }
 

@@ -8,6 +8,7 @@
 #include "Hooks.h"
 #include "Roster.h"
 #include "Selling.h"
+#include "Storage.h"
 #include "Training.h"
 #include "Uniform.h"
 
@@ -51,15 +52,11 @@ namespace SFF::UI
 		MENU_WINDOW              g_sellWin = nullptr;
 		std::atomic<RE::FormID>  g_sellRef{ 0 };
 		std::atomic<bool>        g_sellReset{ false };
-		std::atomic<bool>        g_sellFromFollower{ false };
 		std::mutex               g_sellLock;
 		Selling::Snapshot        g_sell;
 		std::chrono::steady_clock::time_point g_sellStamp{};
 		std::atomic<bool>        g_sellPending{ false };
-		std::map<RE::FormID, std::int32_t> g_sellQueue;  // render thread only: item -> count to sell
 		int                      g_sellCity = 0;
-		int                      g_sellFilter = 0;
-		char                     g_sellSearch[64] = {};
 		std::atomic<RE::FormID>  g_selected{ 0 };
 		std::atomic<bool>        g_showFollowersTab{ false };
 
@@ -432,7 +429,12 @@ namespace SFF::UI
 				}
 				ImGuiMCP::SameLine();
 				if (cfg.sellTrips) {
-					if (ImGuiMCP::Button("Sell loot...")) OpenSell(ref);
+					if (ImGuiMCP::Button("Sale chest")) {
+						if (g_window) g_window->IsOpen = false;
+						Task([]() { Storage::Open(Storage::Chest::kSale); });
+					}
+					ImGuiMCP::SameLine();
+					if (ImGuiMCP::Button("Send to sell...")) OpenSell(ref);
 					ImGuiMCP::SameLine();
 				}
 				if (ImGuiMCP::Button("Dismiss")) Task([ref]() { Roster::Get().Dismiss(ref, false); });
@@ -925,8 +927,9 @@ namespace SFF::UI
 
 			ImGuiMCP::SeparatorText("Selling trips");
 			Check("Send followers to sell loot", &c.sellTrips,
-				"Adds \"Sell loot...\" to each follower's page and to the activation menu. Load them up with loot from your inventory or theirs and "
-				"send them to a city; they come back after the trip with the gold. Prices follow their Speech skill like a normal sale.");
+				"Adds \"Sale chest\" and \"Send to sell...\" to each follower's page and to the activation menu. Put loot in the shared sale chest "
+				"(a normal container window), then send a follower to a city with it; they come back after the trip with the gold. "
+				"Prices follow their Speech skill like a normal sale.");
 
 			ImGuiMCP::SeparatorText("Call followers menu");
 			Check("\"Stop combat\" button", &c.stopCombatButton,
@@ -1440,60 +1443,29 @@ namespace SFF::UI
 			const int pushed = PushContrast();
 			if (BeginSFFWindow("Party Uniform##SFFUniform", "Party Uniform", "", &open, ImGuiWindowFlags_NoCollapse)) {
 				WindowCommon(Config().uniformSize);
-				ImGuiMCP::TextWrapped("Pick equipment from your inventory. Followers you choose get exact copies (enchantments and "
-				                      "tempering included) and wear them; you keep your own items. Each copy costs its value x %.2f in gold.", mult);
+				ImGuiMCP::TextWrapped("The uniform is whatever you put in the uniform chest. Followers you choose get exact copies (enchantments and "
+				                      "tempering included) and wear them; your own pieces stay in the chest. Each copy costs its value x %.2f in gold.", mult);
 				ImGuiMCP::Separator();
 
-				// ---- left: the uniform + your inventory
+				// ---- left: the uniform chest
 				ImGuiMCP::BeginChild("##uniLeft", ImVec2{ vp->Size.x * 0.32f, 0.0f }, ImGuiChildFlags_Border, 0);
+				if (ImGuiMCP::Button("Open uniform chest")) {
+					if (g_uniformWin) g_uniformWin->IsOpen = false;
+					if (g_window) g_window->IsOpen = false;
+					Task([]() { Storage::Open(Storage::Chest::kUniform); });
+				}
+				HelpMarker("Put the uniform pieces in this chest; they stay stored there until you take them out. "
+				           "Whatever is in it is the uniform.");
 				ImGuiMCP::SeparatorText(fmt::format("Uniform ({} pieces, {} gold per follower)", s.pieces.size(),
 					static_cast<int>(std::lround(s.setValue * mult))).c_str());
-				if (s.pieces.empty()) ImGuiMCP::TextDisabled("Empty. Add pieces from your inventory below.");
+				if (s.pieces.empty()) ImGuiMCP::TextDisabled("The uniform chest is empty.");
 				for (std::size_t pi = 0; pi < s.pieces.size(); ++pi) {
 					auto& p = s.pieces[pi];
-					ImGuiMCP::PushID(static_cast<int>(pi));
-					if (ImGuiMCP::Button("Remove")) {
-						UniformTask([t = p.tmpl]() { Uniform::RemovePiece(t); });
-					}
-					ImGuiMCP::SameLine();
 					ImGuiMCP::Text("%s", p.name.c_str());
 					ImGuiMCP::SameLine();
 					ImGuiMCP::TextDisabled("%s, %d gold%s", p.kind.c_str(), p.value, p.kind == "Ammo" ? " per 50" : "");
-					ImGuiMCP::PopID();
 				}
 				for (auto& c : s.slotClashes) ImGuiMCP::TextColored(kYellow, "Same slot: %s", c.c_str());
-
-				ImGuiMCP::SeparatorText("Your inventory");
-				const char* filters[] = { "All", "Armor", "Weapons", "Ammo" };
-				ImGuiMCP::SetNextItemWidth(110.0f);
-				ImGuiMCP::Combo("##filter", &g_uniFilter, filters, 4, -1);
-				ImGuiMCP::SameLine();
-				ImGuiMCP::SetNextItemWidth(180.0f);
-				ImGuiMCP::InputText("Search", g_uniSearch, sizeof(g_uniSearch), 0, nullptr, nullptr);
-				ImGuiMCP::BeginChild("##uniInv", ImVec2{ 0.0f, 0.0f }, 0, 0);
-				for (std::size_t ri = 0; ri < s.inventory.size(); ++ri) {
-					auto& row = s.inventory[ri];
-					if (g_uniFilter == 1 && row.kind != "Armor") continue;
-					if (g_uniFilter == 2 && row.kind != "Weapon") continue;
-					if (g_uniFilter == 3 && row.kind != "Ammo") continue;
-					if (!ContainsNoCase(row.name, g_uniSearch)) continue;
-					ImGuiMCP::PushID(10000 + static_cast<int>(ri));
-					ImGuiMCP::BeginDisabled(row.inUniform);
-					if (ImGuiMCP::Button(row.inUniform ? "Added" : "Add")) {
-						UniformTask([t = row.tmpl]() { Uniform::AddPiece(t); });
-					}
-					ImGuiMCP::EndDisabled();
-					ImGuiMCP::SameLine();
-					ImGuiMCP::Text("%s", row.name.c_str());
-					if (!row.detail.empty()) {
-						ImGuiMCP::SameLine();
-						ImGuiMCP::TextColored(kBlue, "(%s)", row.detail.c_str());
-					}
-					ImGuiMCP::SameLine();
-					ImGuiMCP::TextDisabled("x%d, %d gold", row.count, row.value);
-					ImGuiMCP::PopID();
-				}
-				ImGuiMCP::EndChild();
 				ImGuiMCP::EndChild();
 				ImGuiMCP::SameLine(0.0f, -1.0f);
 
@@ -1563,8 +1535,8 @@ namespace SFF::UI
 		{
 			if (!a_force && std::chrono::steady_clock::now() - g_sellStamp < 750ms) return;
 			if (g_sellPending.exchange(true)) return;
-			Task([ref = g_sellRef.load(), from = g_sellFromFollower.load()]() {
-				auto snap = Selling::Build(ref, from);
+			Task([ref = g_sellRef.load()]() {
+				auto snap = Selling::Build(ref);
 				{
 					std::scoped_lock l(g_sellLock);
 					g_sell = std::move(snap);
@@ -1578,8 +1550,6 @@ namespace SFF::UI
 		{
 			ThemeScope theme;
 			if (g_sellReset.exchange(false)) {
-				g_sellQueue.clear();
-				g_sellSearch[0] = 0;
 				RefreshSell(true);
 			} else {
 				RefreshSell();
@@ -1591,98 +1561,42 @@ namespace SFF::UI
 			}
 			auto* vp = ImGuiMCP::GetMainViewport();
 			ImGuiMCP::SetNextWindowPos(ImVec2{ vp->Pos.x + vp->Size.x * 0.5f, vp->Pos.y + vp->Size.y * 0.5f }, ImGuiCond_Appearing, ImVec2{ 0.5f, 0.5f });
-			NextSize(Config().uniformSize, ImVec2{ vp->Size.x * 0.6f, vp->Size.y * 0.7f });
+			NextSize(Config().pickerSize, ImVec2{ 520.0f, 480.0f });
 			ImGuiMCP::SetNextWindowBgAlpha(Config().windowOpacity);
 			bool open = true;
 			const int pushed = PushContrast();
-			const auto title = s.name.empty() ? std::string("Sell Loot") : "Sell Loot - " + s.name;
-			if (BeginSFFWindow("Sell Loot##SFFSell", title.c_str(), "", &open, ImGuiWindowFlags_NoCollapse)) {
-				WindowCommon(Config().uniformSize);
+			const auto title = s.name.empty() ? std::string("Send to sell") : "Send " + s.name + " to sell";
+			if (BeginSFFWindow("Send to sell##SFFSell", title.c_str(), "", &open, ImGuiWindowFlags_NoCollapse)) {
+				WindowCommon(Config().pickerSize);
 				if (s.follower != g_sellRef.load() || s.name.empty()) {
 					ImGuiMCP::TextDisabled("Loading...");
 				} else if (s.away) {
-					ImGuiMCP::TextWrapped("%s is away in %s selling loot (%d gold so far). Back in about %.0f hours.",
+					ImGuiMCP::TextWrapped("%s is away in %s selling loot (%d gold). Back in about %.0f hours.",
 						s.name.c_str(), s.awayCity.c_str(), s.awayGold, s.hoursLeft);
 				} else {
-					ImGuiMCP::TextWrapped("Pick what %s should sell, then send them to a city. They sell at %.0f%% of an item's value "
-					                      "(their Speech is %d) and bring you the gold when they're back.",
+					ImGuiMCP::TextWrapped("%s takes everything in the sale chest and sells it at %.0f%% of its value (their Speech is %d).",
 						s.name.c_str(), 100.0f / s.priceDivisor, s.speech);
-					ImGuiMCP::Separator();
-
-					// ---- left: inventory
-					ImGuiMCP::BeginChild("##sellLeft", ImVec2{ vp->Size.x * 0.32f, 0.0f }, ImGuiChildFlags_Border, 0);
-					int from = s.fromFollower ? 1 : 0;
-					const std::string theirs = s.name + "'s inventory";
-					const char* sources[] = { "Your inventory", theirs.c_str() };
-					ImGuiMCP::SetNextItemWidth(220.0f);
-					if (ImGuiMCP::Combo("##from", &from, sources, 2, -1)) {
-						g_sellFromFollower = from == 1;
-						g_sellQueue.clear();
-						RefreshSell(true);
+					if (ImGuiMCP::Button("Open sale chest")) {
+						if (g_sellWin) g_sellWin->IsOpen = false;
+						if (g_window) g_window->IsOpen = false;
+						Task([]() { Storage::Open(Storage::Chest::kSale); });
 					}
-					const char* filters[] = { "All", "Weapons", "Armor", "Potions", "Ingredients", "Books", "Misc" };
-					const char* kinds[] = { "", "Weapon", "Armor", "Potion", "Ingredient", "Book", "" };
-					ImGuiMCP::SetNextItemWidth(120.0f);
-					ImGuiMCP::Combo("##sellFilter", &g_sellFilter, filters, 7, -1);
-					ImGuiMCP::SameLine();
-					ImGuiMCP::SetNextItemWidth(160.0f);
-					ImGuiMCP::InputText("Search##sell", g_sellSearch, sizeof(g_sellSearch), 0, nullptr, nullptr);
-					ImGuiMCP::BeginChild("##sellInv", ImVec2{ 0.0f, 0.0f }, 0, 0);
-					if (s.rows.empty()) ImGuiMCP::TextDisabled("Nothing to sell.");
-					for (std::size_t i = 0; i < s.rows.size(); ++i) {
-						auto& r = s.rows[i];
-						if (g_sellFilter == 6 && (r.kind == "Weapon" || r.kind == "Armor" || r.kind == "Potion" || r.kind == "Ingredient" || r.kind == "Book")) continue;
-						if (g_sellFilter > 0 && g_sellFilter < 6 && r.kind != kinds[g_sellFilter]) continue;
-						if (!ContainsNoCase(r.name, g_sellSearch)) continue;
-						const auto queued = g_sellQueue.contains(r.item) ? g_sellQueue[r.item] : 0;
-						const auto left = r.count - queued;
-						ImGuiMCP::PushID(static_cast<int>(i));
-						ImGuiMCP::BeginDisabled(left <= 0);
-						if (ImGuiMCP::Button("+1")) g_sellQueue[r.item] = queued + 1;
-						ImGuiMCP::SameLine();
-						if (ImGuiMCP::Button("All")) g_sellQueue[r.item] = r.count;
-						ImGuiMCP::EndDisabled();
-						ImGuiMCP::SameLine();
-						ImGuiMCP::Text("%s", r.name.c_str());
-						ImGuiMCP::SameLine();
-						ImGuiMCP::TextDisabled("x%d, %d gold each", left, r.value);
-						ImGuiMCP::PopID();
-					}
-					ImGuiMCP::EndChild();
-					ImGuiMCP::EndChild();
-					ImGuiMCP::SameLine(0.0f, -1.0f);
-
-					// ---- right: what they take, where to
-					ImGuiMCP::BeginChild("##sellRight", ImVec2{ 0.0f, 0.0f }, ImGuiChildFlags_Border, 0);
-					ImGuiMCP::SeparatorText("To sell");
+					HelpMarker("A normal container window. Whatever you put in stays there until someone is sent off with it.");
+					ImGuiMCP::SeparatorText("In the sale chest");
 					std::int32_t total = 0, pieces = 0;
-					for (auto it = g_sellQueue.begin(); it != g_sellQueue.end();) {
-						auto row = std::ranges::find_if(s.rows, [&](const Selling::Row& x) { return x.item == it->first; });
-						if (row == s.rows.end() || it->second <= 0) {
-							it = g_sellQueue.erase(it);
-							continue;
-						}
-						it->second = std::min(it->second, row->count);
-						const auto price = Selling::Price(row->value, it->second, s.priceDivisor);
+					ImGuiMCP::BeginChild("##sellList", ImVec2{ 0.0f, -110.0f }, ImGuiChildFlags_Border, 0);
+					if (s.rows.empty()) ImGuiMCP::TextDisabled("Empty.");
+					for (auto& r : s.rows) {
+						const auto price = Selling::Price(r.value, r.count, s.priceDivisor);
 						total += price;
-						pieces += it->second;
-						ImGuiMCP::PushID(static_cast<int>(it->first));
-						bool erase = false;
-						if (ImGuiMCP::Button("-1")) --it->second;
-						ImGuiMCP::SameLine();
-						if (ImGuiMCP::Button("Remove")) erase = true;
-						ImGuiMCP::SameLine();
-						ImGuiMCP::Text("%s x%d", row->name.c_str(), it->second);
+						pieces += r.count;
+						ImGuiMCP::Text("%s x%d", r.name.c_str(), r.count);
 						ImGuiMCP::SameLine();
 						ImGuiMCP::TextDisabled("%d gold", price);
-						ImGuiMCP::PopID();
-						if (erase || it->second <= 0) it = g_sellQueue.erase(it); else ++it;
 					}
-					if (g_sellQueue.empty()) ImGuiMCP::TextDisabled("Add items from the list on the left.");
-					ImGuiMCP::Separator();
+					ImGuiMCP::EndChild();
 					ImGuiMCP::Text("%d item%s, about %d gold", pieces, pieces == 1 ? "" : "s", total);
 
-					ImGuiMCP::SeparatorText("Where to");
 					std::vector<std::string> labels;
 					for (int c = 0; c < Selling::kCityCount; ++c) {
 						labels.push_back(s.hours[c] > 0.0f ? fmt::format("{} (about {:.0f} h there and back)", Selling::kCities[c].name, s.hours[c])
@@ -1693,16 +1607,13 @@ namespace SFF::UI
 					ImGuiMCP::SetNextItemWidth(320.0f);
 					ImGuiMCP::Combo("City", &g_sellCity, ptrs.data(), static_cast<int>(ptrs.size()), -1);
 					g_sellCity = std::clamp(g_sellCity, 0, Selling::kCityCount - 1);
-					ImGuiMCP::BeginDisabled(g_sellQueue.empty() || s.hours[g_sellCity] <= 0.0f);
+					ImGuiMCP::BeginDisabled(s.rows.empty() || s.hours[g_sellCity] <= 0.0f);
 					if (ImGuiMCP::Button(fmt::format("Send {} to {}", s.name, Selling::kCities[g_sellCity].name).c_str())) {
-						std::vector<std::pair<RE::FormID, std::int32_t>> items(g_sellQueue.begin(), g_sellQueue.end());
-						Task([ref = s.follower, from = s.fromFollower, items, city = g_sellCity]() { Selling::Send(ref, from, items, city); });
-						g_sellQueue.clear();
+						Task([ref = s.follower, city = g_sellCity]() { Selling::Send(ref, city); });
 						open = false;
 					}
 					ImGuiMCP::EndDisabled();
 					HelpMarker("They leave right away and are really in that city while away. The trip length depends on how far the city is from you.");
-					ImGuiMCP::EndChild();
 				}
 				SFFWindowFooter();
 			}
@@ -1730,7 +1641,10 @@ namespace SFF::UI
 				{ "Manage...", [ref]() { OpenFor(ref); } },
 				{ "Uniform...", []() { OpenUniform(); } },
 			};
-			if (Config().sellTrips) acts.push_back({ "Sell loot...", [ref]() { OpenSell(ref); } });
+			if (Config().sellTrips) {
+				acts.push_back({ "Sale chest", []() { Task([]() { Storage::Open(Storage::Chest::kSale); }); } });
+				acts.push_back({ "Send to sell...", [ref]() { OpenSell(ref); } });
+			}
 			acts.push_back({ "Part ways", [ref]() { Task([ref]() { Roster::Get().Dismiss(ref, false); }); }, true });
 			return acts;
 		}
@@ -2394,7 +2308,6 @@ namespace SFF::UI
 	{
 		if (!g_sellWin) return;
 		g_sellRef = a_ref;
-		g_sellFromFollower = false;
 		g_sellReset = true;
 		g_sellWin->IsOpen = true;
 	}

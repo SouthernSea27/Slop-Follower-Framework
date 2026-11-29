@@ -2,7 +2,7 @@
 
 #include "Roster.h"
 
-// Optional: load a follower with loot and send them to a city to sell it. They travel
+// Optional: put loot in the shared sale chest and send a follower to a city to sell it. They travel
 // there (they really are in that city while away), sell at prices set by their Speech
 // skill, and come back to you with the gold after a trip whose length depends on how far
 // the city is.
@@ -33,8 +33,7 @@ namespace SFF::Selling
 	{
 		RE::FormID               follower{ 0 };
 		std::string              name;
-		bool                     fromFollower{ false };
-		std::vector<Row>         rows;
+		std::vector<Row>         rows;   // what's in the sale chest
 		std::int32_t             speech{ 15 };
 		float                    priceDivisor{ 3.3f };  // sell price = value / this
 		std::array<float, kCityCount> hours{};          // round trip, game hours (0 = city not found)
@@ -45,8 +44,8 @@ namespace SFF::Selling
 	};
 
 	// Game thread
-	Snapshot Build(RE::FormID a_follower, bool a_fromFollower);
-	void     Send(RE::FormID a_follower, bool a_fromFollower, const std::vector<std::pair<RE::FormID, std::int32_t>>& a_items, int a_city);
+	Snapshot Build(RE::FormID a_follower);
+	void     Send(RE::FormID a_follower, int a_city);  // takes everything in the sale chest
 	void     Tick(Follower& a_f, RE::Actor* a_actor, RE::PlayerCharacter* a_player);  // once a second (roster locked)
 	void     PayOut(Follower& a_f);  // dismissed while away: you still get the gold
 

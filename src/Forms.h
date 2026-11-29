@@ -20,6 +20,8 @@ namespace SFF::Forms
 		inline constexpr RE::FormID SummonSpell = 0x817;
 		inline constexpr RE::FormID RecruitEffect = 0x819;
 		inline constexpr RE::FormID RecruitPower = 0x81A;
+		inline constexpr RE::FormID SaleChest = 0x81B;     // container base: loot to sell
+		inline constexpr RE::FormID UniformChest = 0x81C;  // container base: party uniform
 	}
 
 	// Skyrim.esm FormIDs (from Mutagen.Bethesda.FormKeys.SkyrimSE)
@@ -55,6 +57,8 @@ namespace SFF::Forms
 		RE::SpellItem*       summonSpell{ nullptr };
 		RE::EffectSetting*   recruitEffect{ nullptr };  // optional: recruit anyone
 		RE::SpellItem*       recruitPower{ nullptr };
+		RE::TESBoundObject*  saleChest{ nullptr };
+		RE::TESBoundObject*  uniformChest{ nullptr };
 		RE::BGSOutfit*       emptyOutfit{ nullptr };
 
 		// Skyrim.esm
