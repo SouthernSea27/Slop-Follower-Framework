@@ -216,7 +216,7 @@ namespace SFF::UI
 		struct StatsCache
 		{
 			RE::FormID ref{ 0 };
-			float      base[kStatCount]{};
+			float      base[kStatCount]{};     // permanent value: base + saved modifiers (what the editor sets)
 			float      current[kStatCount]{};  // with gear, effects and damage
 			std::chrono::steady_clock::time_point stamp{};
 		};
@@ -237,7 +237,7 @@ namespace SFF::UI
 				if (auto* a = RE::TESForm::LookupByID<RE::Actor>(a_ref)) {
 					auto* av = a->AsActorValueOwner();
 					for (std::size_t i = 0; i < kStatCount; ++i) {
-						c.base[i] = av->GetBaseActorValue(StatAV(i));
+						c.base[i] = av->GetPermanentActorValue(StatAV(i));
 						c.current[i] = av->GetActorValue(StatAV(i));
 					}
 				}
@@ -254,8 +254,18 @@ namespace SFF::UI
 		{
 			Task([a_ref, a_av, a_value]() {
 				if (auto* a = RE::TESForm::LookupByID<RE::Actor>(a_ref)) {
-					a->AsActorValueOwner()->SetBaseActorValue(a_av, a_value);
-					logger::info("Set {} base actor value {} to {}", a->GetDisplayFullName(), static_cast<int>(a_av), a_value);
+					// NPC base values are recalculated from the NPC record when the game loads, so a
+					// changed base value (setav) is lost on reload. A permanent modifier (modav) is
+					// saved, so apply the difference as one.
+					auto* av = a->AsActorValueOwner();
+					const float delta = a_value - av->GetPermanentActorValue(a_av);
+					if (std::abs(delta) < 0.0001f) return;
+#ifdef SFF_RUNTIME17
+					av->ModBaseActorValue(a_av, delta);  // 16.10 name of the same function
+#else
+					av->ModActorValue(a_av, delta);
+#endif
+					logger::info("Set {} actor value {} to {} (permanent modifier {:+})", a->GetDisplayFullName(), static_cast<int>(a_av), a_value, delta);
 				}
 			});
 			std::scoped_lock l(g_statsLock);
@@ -780,7 +790,7 @@ namespace SFF::UI
 				if (st.ref != ref) {
 					ImGuiMCP::TextDisabled("Loading...");
 				} else {
-					ImGuiMCP::TextColored(kYellow, "These are base values (like the console's setav); gear, enchantments and effects still add on top. They stay after you part ways.");
+					ImGuiMCP::TextColored(kYellow, "These are permanent values (set like the console's modav, so they're kept in your save); gear, enchantments and effects still add on top. They stay after you part ways.");
 					auto row = [&](std::size_t a_i, const char* a_label, float a_min, float a_max, float a_step, const char* a_fmt) {
 						float v = st.base[a_i];
 						ImGuiMCP::PushID(7000 + static_cast<int>(a_i));
