@@ -124,15 +124,19 @@ namespace
 
 #ifdef SFF_RUNTIME17
 inline constexpr auto kSFFStructCompat = SKSE::StructCompatibility::Dependent;  // uses engine structs; Address Library V5
+// Built against the post-1.6.629 struct layouts; without this flag SKSE treats the plugin as
+// pre-629 only and refuses to load it on 1.6.629 and later.
+inline constexpr SKSE::PluginDeclaration::RuntimeCompatibility kSFFRuntimeCompat{ SKSE::VersionIndependence::AddressLibrary, true };
 #else
 inline constexpr auto kSFFStructCompat = SKSE::StructCompatibility::Independent;
+inline constexpr auto kSFFRuntimeCompat = SKSE::VersionIndependence::AddressLibrary;
 #endif
 
 SKSEPluginInfo(
 	.Version = { SFF_VERSION_MAJOR, SFF_VERSION_MINOR, SFF_VERSION_PATCH, 0 },
 	.Name = "SFF"sv,
 	.StructCompatibility = kSFFStructCompat,
-	.RuntimeCompatibility = SKSE::VersionIndependence::AddressLibrary);
+	.RuntimeCompatibility = kSFFRuntimeCompat);
 
 SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 {
