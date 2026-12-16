@@ -74,6 +74,12 @@ namespace SFF
 		[[nodiscard]] std::int32_t EffectiveWage() const;
 	};
 
+	struct FormerFollower
+	{
+		RE::FormID  refID{ 0 };
+		std::string name;
+	};
+
 	class Roster
 	{
 	public:
@@ -84,6 +90,8 @@ namespace SFF
 		// --- Game thread only ---------------------------------------------
 		bool Recruit(RE::Actor* a_actor, bool a_fromVanilla);
 		void RecruitAnyone(RE::Actor* a_actor);  // optional: hotkey / power
+		bool Rehire(RE::FormID a_ref);           // recruit a former follower and summon them
+		void ForgetFormer(RE::FormID a_ref);     // remove from former followers list
 		void Dismiss(RE::FormID a_ref, bool a_sendHome, const char* a_reason = nullptr);
 		void SetWaiting(RE::FormID a_ref, bool a_wait);
 		void SetAllWaiting(bool a_wait);
@@ -106,7 +114,8 @@ namespace SFF
 		// --- Any thread (lock first) ----------------------------------------
 		[[nodiscard]] bool        IsManaged(RE::FormID a_ref) const;
 		[[nodiscard]] Follower*   Find(RE::FormID a_ref);
-		[[nodiscard]] std::vector<Follower>& List() { return list_; }
+		[[nodiscard]] std::vector<Follower>&       List() { return list_; }
+		[[nodiscard]] std::vector<FormerFollower>& Former() { return former_; }
 		[[nodiscard]] std::size_t Count() const { return list_.size(); }
 
 		// Player-side vanilla training limit (5 per level)
@@ -132,6 +141,7 @@ namespace SFF
 
 		mutable std::recursive_mutex lock_;
 		std::vector<Follower>        list_;
+		std::vector<FormerFollower>  former_;
 		std::uint32_t                tick_{ 0 };
 	};
 

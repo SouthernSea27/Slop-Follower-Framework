@@ -183,7 +183,7 @@ namespace SFF::UI
 			{ AVk::kPoisonResist, "Poison resistance (%)", -100.0f, 100.0f, 5.0f, "%.0f" },
 			{ AVk::kResistDisease, "Disease resistance (%)", -100.0f, 100.0f, 5.0f, "%.0f" },
 			// Combat 13-19
-			{ AVk::kAttackDamageMult, "Attack damage multiplier", 0.0f, 10.0f, 0.1f, "%.2f" },
+			{ AVk::kAttackDamageMult, "Attack damage multiplier", 0.1f, 10.0f, 0.1f, "%.2f" },
 			{ AVk::kWeaponSpeedMult, "Weapon speed multiplier (0 = normal)", 0.0f, 5.0f, 0.1f, "%.2f" },
 			{ AVk::kUnarmedDamage, "Unarmed damage", 0.0f, 1000.0f, 1.0f, "%.0f" },
 			{ AVk::kCriticalChance, "Critical hit chance (%)", 0.0f, 100.0f, 1.0f, "%.0f" },
@@ -250,20 +250,59 @@ namespace SFF::UI
 			});
 		}
 
+		// Clears any NaN/Inf stored for a_av in the actor's baseValues or modifiers map so a
+		// corrupted stat can be recovered. Keys in LocalMap are stored as (actorValue + 1).
+		void ScrubNonFinite(RE::Actor* a_actor, RE::ActorValue a_av)
+		{
+			auto& storage = a_actor->GetActorRuntimeData().avStorage;
+			const auto key = static_cast<char>(static_cast<int>(a_av) + 1);
+			auto findIdx = [key](const RE::BSFixedString& a_keys) -> std::optional<std::size_t> {
+				const char* s = a_keys.data();
+				if (!s) return std::nullopt;
+				for (std::size_t i = 0; s[i] != '\0'; ++i) {
+					if (s[i] == key) return i;
+				}
+				return std::nullopt;
+			};
+			if (storage.baseValues.entries) {
+				if (auto idx = findIdx(storage.baseValues.actorValues)) {
+					float& v = storage.baseValues.entries[*idx];
+					if (!std::isfinite(v)) v = 0.0f;
+				}
+			}
+			if (storage.modifiers.entries) {
+				if (auto idx = findIdx(storage.modifiers.actorValues)) {
+					auto& mods = storage.modifiers.entries[*idx];
+					for (float& m : mods.modifiers) {
+						if (!std::isfinite(m)) m = 0.0f;
+					}
+				}
+			}
+		}
+
 		void SetStat(RE::FormID a_ref, RE::ActorValue a_av, float a_value)
 		{
+			if (!std::isfinite(a_value)) return;
 			Task([a_ref, a_av, a_value]() {
 				if (auto* a = RE::TESForm::LookupByID<RE::Actor>(a_ref)) {
-					// NPC base values are recalculated from the NPC record when the game loads, so a
-					// changed base value (setav) is lost on reload. A permanent modifier (modav) is
-					// saved, so apply the difference as one.
+					// NPC base values are recalculated from the NPC record when the game loads, so
+					// SetBaseActorValue / ModBaseActorValue are lost on reload. Apply the difference
+					// to the kPermanent modifier (same as console modav), which is saved.
 					auto* av = a->AsActorValueOwner();
-					const float delta = a_value - av->GetPermanentActorValue(a_av);
-					if (std::abs(delta) < 0.0001f) return;
+					if (!std::isfinite(av->GetPermanentActorValue(a_av)) || !std::isfinite(av->GetBaseActorValue(a_av))) {
+						ScrubNonFinite(a, a_av);
+					}
+					const float cur = av->GetPermanentActorValue(a_av);
+					if (!std::isfinite(cur)) {
+						av->SetBaseActorValue(a_av, a_value);
+						return;
+					}
+					const float delta = a_value - cur;
+					if (!std::isfinite(delta) || std::abs(delta) < 0.0001f) return;
 #ifdef SFF_RUNTIME17
-					av->ModBaseActorValue(a_av, delta);  // 16.10 name of the same function
+					av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, a_av, delta);
 #else
-					av->ModActorValue(a_av, delta);
+					av->RestoreActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, a_av, delta);
 #endif
 					logger::info("Set {} actor value {} to {} (permanent modifier {:+})", a->GetDisplayFullName(), static_cast<int>(a_av), a_value, delta);
 				}
@@ -792,14 +831,19 @@ namespace SFF::UI
 				} else {
 					ImGuiMCP::TextColored(kYellow, "These are permanent values (set like the console's modav, so they're kept in your save); gear, enchantments and effects still add on top. They stay after you part ways.");
 					auto row = [&](std::size_t a_i, const char* a_label, float a_min, float a_max, float a_step, const char* a_fmt) {
-						float v = st.base[a_i];
+						const bool bad = !std::isfinite(st.base[a_i]);
+						float v = bad ? a_min : st.base[a_i];
 						ImGuiMCP::PushID(7000 + static_cast<int>(a_i));
 						ImGuiMCP::SetNextItemWidth(200.0f);
 						if (ImGuiMCP::InputFloat(a_label, &v, a_step, a_step * 10.0f, a_fmt, ImGuiInputTextFlags_EnterReturnsTrue) || ImGuiMCP::IsItemDeactivatedAfterEdit()) {
+							if (!std::isfinite(v)) v = a_min;
 							v = std::clamp(v, a_min, a_max);
-							if (v != st.base[a_i]) SetStat(ref, StatAV(a_i), v);
+							if (bad || v != st.base[a_i]) SetStat(ref, StatAV(a_i), v);
 						}
-						if (std::abs(st.current[a_i] - st.base[a_i]) > 0.05f) {
+						if (bad) {
+							ImGuiMCP::SameLine();
+							ImGuiMCP::TextColored(kRed, "(invalid - press Enter to reset)");
+						} else if (std::isfinite(st.current[a_i]) && std::abs(st.current[a_i] - st.base[a_i]) > 0.05f) {
 							ImGuiMCP::SameLine();
 							char num[32];
 							std::snprintf(num, sizeof(num), a_fmt, st.current[a_i]);
@@ -852,10 +896,12 @@ namespace SFF::UI
 		void DrawFollowers()
 		{
 			std::vector<Follower> list;
+			std::vector<FormerFollower> former;
 			{
 				auto& r = Roster::Get();
 				std::scoped_lock l(r.Mutex());
 				list = r.List();
+				former = r.Former();
 			}
 
 			ImGuiMCP::Text("Followers: %d / %d", static_cast<int>(list.size()), Config().maxFollowers);
@@ -875,37 +921,64 @@ namespace SFF::UI
 			}
 			ImGuiMCP::Separator();
 
-			if (list.empty()) {
+			const bool showFormer = Config().formerFollowers && !former.empty();
+			if (list.empty() && !showFormer) {
 				ImGuiMCP::TextWrapped("No followers yet. Recruit someone with the vanilla \"Follow me\" line.");
 				return;
 			}
 
 			auto sel = g_selected.load();
-			if (!std::ranges::any_of(list, [sel](const Follower& f) { return f.refID == sel; })) {
+			if (!list.empty() && !std::ranges::any_of(list, [sel](const Follower& f) { return f.refID == sel; })) {
 				sel = list.front().refID;
 				g_selected = sel;
 			}
 
 			ImGuiMCP::BeginChild("##list", ImVec2{ 220.0f, 0.0f }, ImGuiChildFlags_Border, 0);
-			for (auto& f : list) {
-				ImVec4 col{};
-				const char* status = StatusText(f, col);
-				ImGuiMCP::PushID(static_cast<int>(f.refID));
-				if (ImGuiMCP::Selectable(f.name.c_str(), f.refID == sel, 0, ImVec2{ 0, 0 })) {
-					g_selected = f.refID;
+			if (list.empty()) {
+				ImGuiMCP::TextDisabled("No active followers.");
+			} else {
+				for (auto& f : list) {
+					ImVec4 col{};
+					const char* status = StatusText(f, col);
+					ImGuiMCP::PushID(static_cast<int>(f.refID));
+					if (ImGuiMCP::Selectable(f.name.c_str(), f.refID == sel, 0, ImVec2{ 0, 0 })) {
+						g_selected = f.refID;
+					}
+					ImGuiMCP::SameLine(160.0f, -1.0f);
+					ImGuiMCP::TextColored(col, "%s", status[0] == 'F' ? "" : status);
+					ImGuiMCP::PopID();
 				}
-				ImGuiMCP::SameLine(160.0f, -1.0f);
-				ImGuiMCP::TextColored(col, "%s", status[0] == 'F' ? "" : status);
-				ImGuiMCP::PopID();
+			}
+			if (showFormer) {
+				ImGuiMCP::SeparatorText("Former followers");
+				for (auto& ff : former) {
+					ImGuiMCP::PushID(static_cast<int>(ff.refID) ^ 0x5F5F);
+					ImGuiMCP::TextWrapped("%s", ff.name.c_str());
+					if (ImGuiMCP::Button("Recruit")) {
+						const auto id = ff.refID;
+						Task([id]() { Roster::Get().Rehire(id); });
+					}
+					ImGuiMCP::SameLine();
+					if (ImGuiMCP::Button("Forget")) {
+						const auto id = ff.refID;
+						Task([id]() { Roster::Get().ForgetFormer(id); });
+					}
+					ImGuiMCP::Separator();
+					ImGuiMCP::PopID();
+				}
 			}
 			ImGuiMCP::EndChild();
 			ImGuiMCP::SameLine(0.0f, -1.0f);
 
 			ImGuiMCP::BeginChild("##detail", ImVec2{ 0.0f, 0.0f }, ImGuiChildFlags_Border, 0);
-			for (auto& f : list) {
-				if (f.refID == g_selected.load()) {
-					DrawDetail(f);
-					break;
+			if (list.empty()) {
+				ImGuiMCP::TextDisabled("No active followers. Recruit someone from the former followers list on the left, or talk to an NPC.");
+			} else {
+				for (auto& f : list) {
+					if (f.refID == g_selected.load()) {
+						DrawDetail(f);
+						break;
+					}
 				}
 			}
 			ImGuiMCP::EndChild();
@@ -931,6 +1004,9 @@ namespace SFF::UI
 				"It takes over again when that mod lets go.")) {
 				Task([]() { Roster::Get().ReapplyAll(); });
 			}
+			Check("Support for flying and paragliding mods", &c.flyingModSupport,
+				"While you are airborne (gliding or flying), followers won't auto-teleport into midair and fall from the sky. "
+				"They keep following normally on the ground and catch up once you land.");
 
 			ImGuiMCP::SeparatorText("Friendly fire");
 			Check("Friendly fire protection", &c.friendlyFire,
@@ -955,6 +1031,8 @@ namespace SFF::UI
 			ImGuiMCP::BeginDisabled(!c.recruitAnyone);
 			Check("Give me the Recruit power (lesser power)", &c.grantRecruitPower);
 			ImGuiMCP::EndDisabled();
+			Check("Former followers list", &c.formerFollowers,
+				"Shows dismissed followers beneath your active followers on the Followers tab so you can recruit them back and summon them immediately.");
 
 			ImGuiMCP::SeparatorText("Selling trips");
 			Check("Send followers to sell loot", &c.sellTrips,

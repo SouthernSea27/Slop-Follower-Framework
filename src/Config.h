@@ -170,11 +170,13 @@ namespace SFF
 		bool         hudShowHome{ false };
 		bool         followerHorses{ false };     // followers ride their own horses
 		bool         compatOtherMods{ false };    // step aside when another mod steers a follower (Walk With Me etc.)
+		bool         flyingModSupport{ false };   // don't auto-teleport followers into midair while gliding/flying
 		bool         friendlyFire{ false };       // friendly fire protection
 		bool         interiorLimit{ false };      // experimental: only some followers go into interiors
 		std::int32_t interiorFollowers{ 2 };      // how many come inside
 		bool         recruitAnyone{ false };      // recruit any NPC with a hotkey or a power
 		bool         grantRecruitPower{ true };   // the Recruit power (with recruitAnyone)
+		bool         formerFollowers{ false };    // show dismissed followers on the Followers tab for quick re-recruiting
 		bool         sellTrips{ false };          // send followers to a city to sell loot
 		bool         noTrainingLimits{ false };   // cheat: every follower training/teaching limit off (gold costs stay)
 		bool         hfSupplyRuns{ false };       // cheat: send followers to buy Hearthfire building materials

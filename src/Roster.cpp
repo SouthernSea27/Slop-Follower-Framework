@@ -21,6 +21,7 @@ namespace SFF
 		// engine falls through to the NPC's own packages, which is how housecarls set off
 		// for their house for a moment before the follow package took over again.
 		constexpr std::int32_t kIdleFallbackPriority = 1;
+		constexpr std::size_t  kMaxFormer = 50;  // former followers list, most recent first
 
 		float SoulCharge(RE::SOUL_LEVEL a_level)
 		{
@@ -40,6 +41,19 @@ namespace SFF
 			auto counts = a_ref->GetInventoryCounts([a_obj](RE::TESBoundObject& o) { return &o == a_obj; });
 			auto it = counts.find(a_obj);
 			return it != counts.end() ? it->second : 0;
+		}
+
+		bool PlayerAirborne(RE::PlayerCharacter* a_player)
+		{
+			if (!a_player) return false;
+			if (a_player->IsInMidair()) return true;
+			bool gliding = false;
+			if (a_player->GetGraphVariableBool("bParaGliding", gliding) && gliding) return true;
+			if (auto* st = a_player->AsActorState()) {
+				const auto fly = st->GetFlyState();
+				if (fly != RE::FLY_STATE::kNone && fly != RE::FLY_STATE::kPerching) return true;
+			}
+			return false;
 		}
 	}
 
@@ -295,6 +309,7 @@ namespace SFF
 		Native::SetTeammate(a_actor, true);
 
 		list_.push_back(f);
+		std::erase_if(former_, [id = f.refID](const FormerFollower& x) { return x.refID == id; });
 		auto& added = list_.back();
 		ApplyPackages(added, a_actor);
 		Apply(added);
@@ -317,6 +332,39 @@ namespace SFF
 		Recruit(a_actor, false);
 	}
 
+	bool Roster::Rehire(RE::FormID a_ref)
+	{
+		std::scoped_lock l(lock_);
+		if (!a_ref) return false;
+		if (IsManaged(a_ref)) {
+			std::erase_if(former_, [a_ref](const FormerFollower& x) { return x.refID == a_ref; });
+			return true;
+		}
+		auto* actor = RE::TESForm::LookupByID<RE::Actor>(a_ref);
+		if (!actor || actor->IsDead()) {
+			std::string name;
+			if (auto it = std::ranges::find_if(former_, [a_ref](const FormerFollower& x) { return x.refID == a_ref; }); it != former_.end()) {
+				name = it->name;
+				former_.erase(it);
+			}
+			if (actor && actor->IsDead()) {
+				Notify(Note::kRoster, fmt::format("{} has died and can't be recruited.", name.empty() ? std::string(actor->GetDisplayFullName()) : name));
+			}
+			return false;
+		}
+		if (!Recruit(actor, false)) return false;
+		if (auto* player = RE::PlayerCharacter::GetSingleton()) {
+			TeleportBehind(actor, player);
+		}
+		return true;
+	}
+
+	void Roster::ForgetFormer(RE::FormID a_ref)
+	{
+		std::scoped_lock l(lock_);
+		std::erase_if(former_, [a_ref](const FormerFollower& x) { return x.refID == a_ref; });
+	}
+
 	void Roster::Dismiss(RE::FormID a_ref, bool a_sendHome, const char* a_reason)
 	{
 		std::scoped_lock l(lock_);
@@ -325,6 +373,11 @@ namespace SFF
 
 		Follower f = *it;
 		list_.erase(it);
+		if (f.refID) {
+			std::erase_if(former_, [id = f.refID](const FormerFollower& x) { return x.refID == id; });
+			former_.insert(former_.begin(), FormerFollower{ f.refID, f.name });
+			if (former_.size() > kMaxFormer) former_.resize(kMaxFormer);
+		}
 		Selling::PayOut(f);
 		Horses::Release(f);
 
@@ -356,7 +409,9 @@ namespace SFF
 	{
 		if (!a_actor) return;
 		std::scoped_lock l(lock_);
-		auto it = std::ranges::find_if(list_, [id = a_actor->GetFormID()](const Follower& f) { return f.refID == id; });
+		const auto id = a_actor->GetFormID();
+		std::erase_if(former_, [id](const FormerFollower& x) { return x.refID == id; });
+		auto it = std::ranges::find_if(list_, [id](const Follower& f) { return f.refID == id; });
 		if (it == list_.end()) return;
 		auto name = it->name;
 		Protection::LogDeath(a_actor, *it);
@@ -564,7 +619,10 @@ namespace SFF
 		constexpr int kStrandedSeconds = 6;
 		const bool stranded = !a_f.loaded || !sameSpace || a_f.distance > cfg.teleportDistance;
 		if (cfg.autoTeleport && stranded && !combat) {
-			if (++a_f.strandedTicks >= kStrandedSeconds) {
+			if (cfg.flyingModSupport && PlayerAirborne(a_player)) {
+				// Hold off while the player is gliding or flying; once they land, catch up shortly after.
+				a_f.strandedTicks = std::min(a_f.strandedTicks + 1, kStrandedSeconds - 2);
+			} else if (++a_f.strandedTicks >= kStrandedSeconds) {
 				a_f.strandedTicks = 0;
 				TeleportBehind(a_actor, a_player);
 				return;
@@ -994,13 +1052,18 @@ namespace SFF
 				W(a, n);
 			}
 		}
+		W(a, static_cast<std::uint32_t>(former_.size()));
+		for (auto& x : former_) {
+			W(a, x.refID);
+		}
 	}
 
 	void Roster::Load(SKSE::SerializationInterface* a, std::uint32_t a_version, std::uint32_t)
 	{
 		std::scoped_lock l(lock_);
 		list_.clear();
-		if (a_version < 1 || a_version > 9) {
+		former_.clear();
+		if (a_version < 1 || a_version > 10) {
 			logger::warn("Unknown roster record version {}", a_version);
 			return;
 		}
@@ -1100,13 +1163,31 @@ namespace SFF
 			if (auto* actor = f.Actor()) f.name = actor->GetDisplayFullName();
 			list_.push_back(std::move(f));
 		}
-		logger::info("Loaded {} followers", list_.size());
+		if (a_version >= 10) {
+			std::uint32_t nf = 0;
+			if (R(a, nf)) {
+				for (std::uint32_t k = 0; k < nf; ++k) {
+					RE::FormID fid = 0;
+					if (!R(a, fid)) break;
+					RE::FormID resolved = 0;
+					if (!a->ResolveFormID(fid, resolved) || !resolved) continue;
+					if (IsManaged(resolved)) continue;
+					if (std::ranges::any_of(former_, [resolved](const FormerFollower& x) { return x.refID == resolved; })) continue;
+					auto* actor = RE::TESForm::LookupByID<RE::Actor>(resolved);
+					if (actor && actor->IsDead()) continue;
+					std::string name = actor ? std::string(actor->GetDisplayFullName()) : fmt::format("{:08X}", resolved);
+					former_.push_back({ resolved, std::move(name) });
+				}
+			}
+		}
+		logger::info("Loaded {} followers, {} former", list_.size(), former_.size());
 	}
 
 	void Roster::Revert()
 	{
 		std::scoped_lock l(lock_);
 		list_.clear();
+		former_.clear();
 		trainLevel = 0;
 		trainCount = 0;
 	}

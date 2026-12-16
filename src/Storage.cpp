@@ -32,6 +32,7 @@ namespace SFF::Storage
 		}
 		auto ref = player->PlaceObjectAtMe(base, true);  // persistent, keeps its contents in the save
 		if (!ref) return nullptr;
+		if (auto* owner = player->GetActorBase()) ref->extraList.SetOwner(owner);
 		id = ref->GetFormID();
 		logger::info("Storage: created chest {} as {:08X}", static_cast<std::uint32_t>(a_chest), id);
 		return ref.get();
@@ -45,6 +46,9 @@ namespace SFF::Storage
 			Notify(Note::kAlways, "SFF: the chest couldn't be opened (is SFF.esp up to date?)");
 			return;
 		}
+		// Ensure the player owns the chest so moving it into an owned interior (inns, shops)
+		// never inherits the cell owner and causes a bounty.
+		if (auto* owner = player->GetActorBase()) ref->extraList.SetOwner(owner);
 		// Bring it to you (it has no model, so it's invisible) and open it.
 		ref->MoveTo(player);
 		Papyrus::CallMethod(ref, "ObjectReference", "Activate", static_cast<RE::TESObjectREFR*>(player), true);

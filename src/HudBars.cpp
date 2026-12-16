@@ -295,35 +295,162 @@ namespace SFF::HudBars
 				g_rectH = rh;
 			}
 
-			// Followers without a custom layout are stacked in the chosen corner.
-			const double autoW = cfg.hudBarWidth;
+			// First compute all custom-placed rects so auto-placed widgets never land on top of them.
+			struct Box
+			{
+				double x{ 0 }, y{ 0 }, w{ 0 }, h{ 0 };
+			};
+			auto overlaps = [](const Box& a, const Box& b) {
+				constexpr double eps = 1.0;
+				return a.x < b.x + b.w - eps && a.x + a.w > b.x + eps &&
+				       a.y < b.y + b.h - eps && a.y + a.h > b.y + eps;
+			};
+			auto inBounds = [&](const Box& box) {
+				return box.x >= rect.left - 1.0 && box.x + box.w <= rect.right + 1.0 &&
+				       box.y >= rect.top - 1.0 && box.y + box.h <= rect.bottom + 1.0;
+			};
 
-			std::size_t autoCount = 0;
-			for (auto& b : built) {
-				if (b.ok && b.row->x < 0.0f) ++autoCount;
+			std::vector<Box> placed;
+			std::vector<Box> custom;
+			struct Layout
+			{
+				double gx{ 0 }, gy{ 0 }, barW{ 0 };
+				bool   ready{ false };
+			};
+			std::vector<Layout> layouts(built.size());
+			for (std::size_t i = 0; i < built.size(); ++i) {
+				auto& b = built[i];
+				if (!b.ok || b.row->x < 0.0f) continue;
+				const double gx = rect.left + b.row->x * rw;
+				const double gy = rect.top + b.row->y * rh;
+				const double barW = std::max(40.0, b.row->w * rw - 2.0 * kPad);
+				const double wW = barW + 2.0 * kPad;
+				const double wH = blockHeight(barW, b.row->extraLines) + 2.0 * kPad;
+				layouts[i] = { gx, gy, barW, true };
+				placed.push_back({ gx, gy, wW, wH });
+				custom.push_back({ gx, gy, wW, wH });
 			}
-			double autoTotal = 0.0;
-			for (auto& b : built) {
-				if (b.ok && b.row->x < 0.0f) autoTotal += blockHeight(autoW, b.row->extraLines) + 2.0 * kPad + kBlockGap;
-			}
-			(void)autoCount;
-			const bool right = cfg.hudCorner == 1 || cfg.hudCorner == 3, bottom = cfg.hudCorner >= 2;
-			const double autoX = right ? rect.right - cfg.hudOffsetX - (autoW + 2.0 * kPad) : rect.left + cfg.hudOffsetX;
-			double autoY = bottom ? rect.bottom - cfg.hudOffsetY - autoTotal : rect.top + cfg.hudOffsetY;
 
-			for (auto& b : built) {
-				if (!b.ok) continue;
-				double gx, gy, barW;
-				if (b.row->x >= 0.0f) {
-					gx = rect.left + b.row->x * rw;
-					gy = rect.top + b.row->y * rh;
-					barW = std::max(40.0, b.row->w * rw - 2.0 * kPad);
-				} else {
-					gx = autoX;
-					gy = autoY;
-					barW = autoW;
-					autoY += blockHeight(autoW, b.row->extraLines) + 2.0 * kPad + kBlockGap;
+			// Detect if the user arranged their custom widgets in a horizontal row vs vertical column.
+			bool customHoriz = false;
+			if (custom.size() >= 2) {
+				double minX = custom[0].x, maxX = custom[0].x;
+				double minY = custom[0].y, maxY = custom[0].y;
+				for (auto& c : custom) {
+					minX = std::min(minX, c.x); maxX = std::max(maxX, c.x);
+					minY = std::min(minY, c.y); maxY = std::max(maxY, c.y);
 				}
+				customHoriz = (maxX - minX) > (maxY - minY);
+			}
+
+			const bool right = cfg.hudCorner == 1 || cfg.hudCorner == 3, bottom = cfg.hudCorner >= 2;
+			const double defaultAutoW = cfg.hudBarWidth;
+			// New widgets copy the width of the widget they continue from (rightmost for a row, lowest for a column).
+			double customBarW = defaultAutoW;
+			if (!custom.empty()) {
+				const auto& from = customHoriz
+					? *std::ranges::max_element(custom, {}, [](const Box& x) { return x.x + x.w; })
+					: *std::ranges::max_element(custom, {}, [](const Box& x) { return x.y + x.h; });
+				customBarW = std::max(40.0, from.w - 2.0 * kPad);
+			}
+
+			auto isFree = [&](const Box& cand) {
+				if (!inBounds(cand)) return false;
+				for (auto& p : placed) {
+					if (overlaps(cand, p)) return false;
+				}
+				return true;
+			};
+
+			auto findCornerSlot = [&](double a_w, double a_h) -> Box {
+				const double startX = right ? rect.right - cfg.hudOffsetX - a_w : rect.left + cfg.hudOffsetX;
+				const double startY = bottom ? rect.bottom - cfg.hudOffsetY - a_h : rect.top + cfg.hudOffsetY;
+				const double stepX = right ? -(a_w + kBlockGap) : (a_w + kBlockGap);
+				const double stepY = bottom ? -(a_h + kBlockGap) : (a_h + kBlockGap);
+				for (int col = 0; col < 12; ++col) {
+					const double cx = startX + col * stepX;
+					if (cx < rect.left - 1.0 || cx + a_w > rect.right + 1.0) break;
+					for (int row = 0; row < 24; ++row) {
+						const double cy = startY + row * stepY;
+						if (cy < rect.top - 1.0 || cy + a_h > rect.bottom + 1.0) break;
+						Box cand{ cx, cy, a_w, a_h };
+						if (isFree(cand)) return cand;
+					}
+				}
+				return Box{ startX, startY, a_w, a_h };
+			};
+
+			// No widget placed by hand: stack in the chosen corner exactly as before (roster order, top to bottom).
+			if (custom.empty()) {
+				double autoTotal = 0.0;
+				for (auto& b : built) {
+					if (b.ok) autoTotal += blockHeight(defaultAutoW, b.row->extraLines) + 2.0 * kPad + kBlockGap;
+				}
+				const double autoX = right ? rect.right - cfg.hudOffsetX - (defaultAutoW + 2.0 * kPad) : rect.left + cfg.hudOffsetX;
+				double autoY = bottom ? rect.bottom - cfg.hudOffsetY - autoTotal : rect.top + cfg.hudOffsetY;
+				for (std::size_t i = 0; i < built.size(); ++i) {
+					auto& b = built[i];
+					if (!b.ok) continue;
+					layouts[i] = { autoX, autoY, defaultAutoW, true };
+					autoY += blockHeight(defaultAutoW, b.row->extraLines) + 2.0 * kPad + kBlockGap;
+				}
+			}
+
+			// Followers without a custom layout continue the hand-placed layout in the next free spot.
+			// If no free on-screen spot is found they fall back to the corner and may overlap.
+			for (std::size_t i = 0; i < built.size(); ++i) {
+				auto& b = built[i];
+				if (!b.ok || layouts[i].ready) continue;
+				const double barW = custom.empty() ? defaultAutoW : customBarW;
+				const double wW = barW + 2.0 * kPad;
+				const double wH = blockHeight(barW, b.row->extraLines) + 2.0 * kPad;
+				Box chosen{};
+				bool found = false;
+
+				if (!custom.empty()) {
+					if (customHoriz) {
+						// Continue the user's horizontal row to the right (or left if near right edge).
+						auto anchor = *std::ranges::max_element(custom, {}, [](const Box& x) { return x.x + x.w; });
+						const double stepX = wW + kBlockGap;
+						const double rowDir = (anchor.y + anchor.h * 0.5 > rect.top + rh * 0.5) ? -1.0 : 1.0;
+						for (int r = 0; r < 6 && !found; ++r) {
+							const double cy = anchor.y + r * rowDir * (wH + kBlockGap);
+							const double baseX = (r == 0) ? (anchor.x + anchor.w + kBlockGap) : custom.front().x;
+							for (int c = 0; c < 12 && !found; ++c) {
+								Box cand{ baseX + c * stepX, cy, wW, wH };
+								if (isFree(cand)) { chosen = cand; found = true; }
+							}
+						}
+					} else {
+						// Continue the user's vertical stack below the lowest custom widget (or above if bottom-anchored).
+						const auto lowest = *std::ranges::max_element(custom, {}, [](const Box& x) { return x.y + x.h; });
+						const auto highest = *std::ranges::min_element(custom, {}, [](const Box& x) { return x.y; });
+						const bool growUp = bottom && (lowest.y + lowest.h + kBlockGap + wH > rect.bottom - 10.0);
+						const double colDir = (lowest.x + lowest.w * 0.5 > rect.left + rw * 0.5) ? -1.0 : 1.0;
+						const double stepY = growUp ? -(wH + kBlockGap) : (wH + kBlockGap);
+						for (int col = 0; col < 8 && !found; ++col) {
+							const double cx = (growUp ? highest.x : lowest.x) + col * colDir * (wW + kBlockGap);
+							const double baseY = (col == 0)
+								? (growUp ? (highest.y - kBlockGap - wH) : (lowest.y + lowest.h + kBlockGap))
+								: (growUp ? (lowest.y + lowest.h - wH) : highest.y);
+							for (int row = 0; row < 20 && !found; ++row) {
+								Box cand{ cx, baseY + row * stepY, wW, wH };
+								if (isFree(cand)) { chosen = cand; found = true; }
+							}
+						}
+					}
+				}
+				if (!found) {
+					chosen = findCornerSlot(wW, wH);
+				}
+				layouts[i] = { chosen.x, chosen.y, barW, true };
+				placed.push_back(chosen);
+			}
+
+			for (std::size_t i = 0; i < built.size(); ++i) {
+				auto& b = built[i];
+				if (!b.ok || !layouts[i].ready) continue;
+				const double gx = layouts[i].gx, gy = layouts[i].gy, barW = layouts[i].barW;
 				const double wW = barW + 2.0 * kPad, wH = blockHeight(barW, b.row->extraLines) + 2.0 * kPad;
 				const bool show = visible && b.row->visible;
 				{

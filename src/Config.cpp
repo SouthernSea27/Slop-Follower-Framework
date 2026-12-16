@@ -96,11 +96,13 @@ namespace SFF
 		Get(kv, "Protection.FriendlyFireImmune", friendlyFireImmune);
 		Get(kv, "Protection.BlockScriptedKills", blockScriptedKills);
 		Get(kv, "Optional.CompatOtherMods", compatOtherMods);
+		Get(kv, "Optional.FlyingModSupport", flyingModSupport);
 		Get(kv, "Optional.FriendlyFire", friendlyFire);
 		Get(kv, "Optional.InteriorLimit", interiorLimit);
 		Get(kv, "Optional.InteriorFollowers", interiorFollowers);
 		Get(kv, "Optional.RecruitAnyone", recruitAnyone);
 		Get(kv, "Optional.GrantRecruitPower", grantRecruitPower);
+		Get(kv, "Optional.FormerFollowers", formerFollowers);
 		Get(kv, "Optional.SellTrips", sellTrips);
 		Get(kv, "Optional.NoTrainingLimits", noTrainingLimits);
 		Get(kv, "Optional.HearthfireSupplyRuns", hfSupplyRuns);
@@ -288,11 +290,13 @@ namespace SFF
 		  << "HudShowHome=" << b(hudShowHome) << "\n"
 		  << "FollowerHorses=" << b(followerHorses) << "\n"
 		  << "CompatOtherMods=" << b(compatOtherMods) << " ; step aside for Walk With Me and similar mods\n"
+		  << "FlyingModSupport=" << b(flyingModSupport) << " ; don't auto-teleport followers into midair while gliding or flying\n"
 		  << "FriendlyFire=" << b(friendlyFire) << " ; friendly fire protection\n"
 		  << "InteriorLimit=" << b(interiorLimit) << " ; experimental\n"
 		  << "InteriorFollowers=" << interiorFollowers << "\n"
 		  << "RecruitAnyone=" << b(recruitAnyone) << " ; recruit any NPC with a hotkey or the Recruit power\n"
 		  << "GrantRecruitPower=" << b(grantRecruitPower) << "\n"
+		  << "FormerFollowers=" << b(formerFollowers) << " ; list dismissed followers on the Followers tab for quick re-recruiting\n"
 		  << "SellTrips=" << b(sellTrips) << " ; send followers to a city to sell loot\n"
 		  << "NoTrainingLimits=" << b(noTrainingLimits) << " ; cheat: no limits on training or teaching, gold costs unchanged\n"
 		  << "HearthfireSupplyRuns=" << b(hfSupplyRuns) << " ; cheat: send followers to buy Hearthfire building materials\n\n";
