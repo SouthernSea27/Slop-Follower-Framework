@@ -28,6 +28,21 @@
         "SFF_RUNTIME17": "ON",
         "VCPKG_MANIFEST_FEATURES": "clib17"
       }
+    },
+    {
+      "name": "vr",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build/vr",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../../.tools/vcpkg/scripts/buildsystems/vcpkg.cmake",
+        "VCPKG_TARGET_TRIPLET": "x64-windows-static-md",
+        "VCPKG_MANIFEST_FEATURES": "clib17",
+        "ENABLE_SKYRIM_SE": "OFF",
+        "ENABLE_SKYRIM_AE": "OFF",
+        "ENABLE_SKYRIM_VR": "ON",
+        "SFF_VR": "ON"
+      }
     }
   ]
 }

@@ -208,7 +208,7 @@ namespace SFF::Uniform
 			p.kind = Kind(o);
 			p.value = CopyValue(o, t);
 			if (auto* armo = o->As<RE::TESObjectARMO>()) {
-#ifdef SFF_RUNTIME17
+#if defined(SFF_RUNTIME17) || defined(SFF_VR)
 				p.slots = static_cast<std::uint32_t>(armo->GetSlotMask().get());
 #else
 				p.slots = static_cast<std::uint32_t>(armo->GetSlotMask());

@@ -34,14 +34,26 @@ namespace SFF::Native
 		const bool is = rt.boolBits.all(RE::Actor::BOOL_BITS::kPlayerTeammate);
 		if (is == a_teammate) return;
 		auto* player = RE::PlayerCharacter::GetSingleton();
+		auto adjustCount = [player](bool a_add) {
+			if (!player) return;
+#ifdef SFF_VR
+			if (auto* data = player->GetVRInfoRuntimeData()) {
+				if (a_add) ++data->teammateCount;
+				else if (data->teammateCount > 0) --data->teammateCount;
+			}
+#else
+			if (a_add) ++player->GetPlayerRuntimeData().teammateCount;
+			else if (player->GetPlayerRuntimeData().teammateCount > 0) --player->GetPlayerRuntimeData().teammateCount;
+#endif
+		};
 		if (a_teammate) {
 			rt.boolBits.set(RE::Actor::BOOL_BITS::kPlayerTeammate);
 			rt.boolFlags.set(RE::Actor::BOOL_FLAGS::kCanDoFavor);
-			if (player) ++player->GetPlayerRuntimeData().teammateCount;
+			adjustCount(true);
 		} else {
 			rt.boolBits.reset(RE::Actor::BOOL_BITS::kPlayerTeammate);
 			rt.boolFlags.reset(RE::Actor::BOOL_FLAGS::kCanDoFavor);
-			if (player && player->GetPlayerRuntimeData().teammateCount > 0) --player->GetPlayerRuntimeData().teammateCount;
+			adjustCount(false);
 		}
 	}
 
@@ -51,11 +63,7 @@ namespace SFF::Native
 		auto* audio = RE::BSAudioManager::GetSingleton();
 		if (!desc || !audio) return;
 		RE::BSSoundHandle h;
-#ifdef SFF_RUNTIME17
 		if (audio->GetSoundHandle(h, desc)) {
-#else
-		if (audio->BuildSoundDataFromDescriptor(h, desc)) {
-#endif
 			h.Play();
 		}
 	}

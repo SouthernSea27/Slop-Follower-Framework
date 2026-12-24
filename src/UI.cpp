@@ -299,7 +299,7 @@ namespace SFF::UI
 					}
 					const float delta = a_value - cur;
 					if (!std::isfinite(delta) || std::abs(delta) < 0.0001f) return;
-#ifdef SFF_RUNTIME17
+#if defined(SFF_RUNTIME17) || defined(SFF_VR)
 					av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, a_av, delta);
 #else
 					av->RestoreActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, a_av, delta);

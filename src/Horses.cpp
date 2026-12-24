@@ -58,7 +58,11 @@ namespace SFF::Horses
 		{
 			auto* player = RE::PlayerCharacter::GetSingleton();
 			if (!player) return false;
+#ifdef SFF_VR
+			if (auto* info = player->GetVRInfoRuntimeData(); info && info->lastRiddenMount.get().get() == a_horse) return true;
+#else
 			if (player->GetInfoRuntimeData().lastRiddenMount.get().get() == a_horse) return true;
+#endif
 			auto* owner = a_horse->GetOwner();
 			return owner && (owner == player->GetActorBase() || owner->GetFormID() == kPlayerFaction);
 		}

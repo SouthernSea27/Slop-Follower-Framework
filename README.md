@@ -1,6 +1,18 @@
 # Slop Follower Framework (SFF)
 
-A lightweight multi-follower framework for Skyrim SE/AE. An SKSE plugin does the logic, a tiny ESL-flagged plugin provides the dialogue and power, and the UI runs in SKSE Menu Framework.
+A lightweight multi-follower framework for Skyrim SE/AE/VR. An SKSE plugin does the logic, a tiny ESL-flagged plugin provides the dialogue and power, and the UI runs in SKSE Menu Framework.
+
+## Skyrim VR build
+
+The `vr` CMake preset builds the native plugin for Skyrim VR with CommonLibVR's `ng` branch. From this repository, place vcpkg and CommonLibVR checkouts at `../../.tools/vcpkg` and `../../.tools/CommonLibVR`; initialize CommonLibVR's `openvr` submodule. Install the Visual Studio 2022 C++ workload and CMake, then run:
+
+```powershell
+..\..\.tools\vcpkg\bootstrap-vcpkg.bat -disableMetrics
+cmake --preset vr
+cmake --build build\vr --config Release
+```
+
+The packaged VR build requires SKSEVR, VR Address Library, PapyrusUtil VR, SKSE Menu Framework's VR build, and ImGui VR Helper. The plugin and all SFF windows compile for VR; verify input, follower actions, HUD widgets, and menus in a live headset before treating the port as runtime-tested.
 
 ## Requirements
 - SKSE64 and Address Library for SKSE Plugins

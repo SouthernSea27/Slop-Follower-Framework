@@ -27,7 +27,7 @@
 namespace logger = SKSE::log;
 using namespace std::literals;
 
-#ifdef SFF_RUNTIME17
+#if defined(SFF_RUNTIME17) || defined(SFF_VR)
 namespace RE
 {
 	// The 16.10 library dropped DebugNotification; it was a thin wrapper over this call.
@@ -38,7 +38,7 @@ namespace RE
 }
 #endif
 
-#ifndef SFF_RUNTIME17  // the 16.10 library used for 1.7.x declares it itself
+#if !defined(SFF_RUNTIME17) && !defined(SFF_VR)  // NG runtimes already declare this event.
 namespace RE
 {
 	// Not declared in this CommonLibSSE-NG revision; layout matches the engine event.

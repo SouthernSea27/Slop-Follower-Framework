@@ -1,4 +1,5 @@
 # build output and local files
+build/
 build.log
 build.status
 build17.log
