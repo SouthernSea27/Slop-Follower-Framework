@@ -197,7 +197,7 @@ namespace SFF::Training
 			return;
 		}
 		// Permanent modifier: survives the NPC's level-based skill recalculation.
-#ifdef SFF_RUNTIME17
+#if defined(SFF_RUNTIME17) || defined(SFF_VR)
 		fav->ModBaseActorValue(sk.av, 1.0f);  // 16.10 name of the same function
 #else
 		fav->ModActorValue(sk.av, 1.0f);

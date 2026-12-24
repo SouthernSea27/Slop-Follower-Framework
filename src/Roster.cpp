@@ -223,7 +223,7 @@ namespace SFF
 		av->SetBaseActorValue(AV::kSpeedMult, a_speedMult);
 		// SpeedMult only takes effect after the movement controller re-reads
 		// carry weight; nudge it.
-#ifdef SFF_RUNTIME17
+#if defined(SFF_RUNTIME17) || defined(SFF_VR)
 		av->ModBaseActorValue(AV::kCarryWeight, 0.01f);  // 16.10 name of the same function
 		av->ModBaseActorValue(AV::kCarryWeight, -0.01f);
 #else
@@ -500,8 +500,8 @@ namespace SFF
 		auto* f = Find(a_ref);
 		if (!f) return;
 		if (auto* actor = f->Actor()) {
-#ifdef SFF_RUNTIME17
-			Papyrus::CallMethod(actor, "Actor", "OpenInventory", true);  // 16.10 has no OpenContainer
+#if defined(SFF_RUNTIME17) || defined(SFF_VR)
+			Papyrus::CallMethod(actor, "Actor", "OpenInventory", true);  // Papyrus fallback for runtimes without OpenContainer.
 #else
 			actor->OpenContainer(static_cast<std::int32_t>(RE::ContainerMenu::ContainerMode::kNPCMode));
 #endif
@@ -743,7 +743,7 @@ namespace SFF
 
 				const float amount = std::min(pick->charge, need);
 				a_actor->RemoveItem(pick->gem, 1, RE::ITEM_REMOVE_REASON::kRemove, pick->xList, nullptr);
-#ifdef SFF_RUNTIME17
+#if defined(SFF_RUNTIME17) || defined(SFF_VR)
 				av->ModActorValue(Mod::kDamage, chargeAV, amount);  // 16.10 name of the same function
 #else
 				av->RestoreActorValue(Mod::kDamage, chargeAV, amount);

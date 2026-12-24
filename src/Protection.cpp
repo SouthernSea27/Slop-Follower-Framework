@@ -58,18 +58,18 @@ namespace SFF::Protection
 				if (a_attacker && IsFriendlyFire(a_this, a_attacker)) {
 					const float amount = std::fabs(a_damage);
 					if (amount > 0.0f) {
-#ifdef SFF_RUNTIME17
 						a_this->AsActorValueOwner()->RestoreActorValue(RE::ActorValue::kHealth, amount);
-#else
-						a_this->AsActorValueOwner()->RestoreActorValue(RE::ACTOR_VALUE_MODIFIER::kDamage, RE::ActorValue::kHealth, amount);
-#endif
 					}
 					return;  // no hit reaction, no grudge
 				}
 				func(a_this, a_attacker, a_damage);
 			}
 			static inline REL::Relocation<decltype(thunk)> func;
+#ifdef SFF_VR
+			static constexpr std::size_t idx = 0x105;  // Skyrim VR inserts ModifyRotationZ at 0xA6.
+#else
 			static constexpr std::size_t idx = 0x104;
+#endif
 		};
 
 		// Actor::KillImpl (vfunc 0x10E): every death goes through here, including scripted
@@ -95,7 +95,11 @@ namespace SFF::Protection
 				func(a_this, a_attacker, a_damage, a_sendEvent, a_ragdollInstant);
 			}
 			static inline REL::Relocation<decltype(thunk)> func;
+#ifdef SFF_VR
+			static constexpr std::size_t idx = 0x10F;  // Shifted by the VR-only ModifyRotationZ slot.
+#else
 			static constexpr std::size_t idx = 0x10E;
+#endif
 		};
 
 		// MagicTarget::AddTarget (vfunc 0x01 of the actor's MagicTarget part): hostile

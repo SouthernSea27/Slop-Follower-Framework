@@ -20,7 +20,7 @@ namespace SFF::Events
 		public:
 			RE::BSEventNotifyControl ProcessEvent(const RE::TESTopicInfoEvent* a_event, RE::BSTEventSource<RE::TESTopicInfoEvent>*) override
 			{
-#ifdef SFF_RUNTIME17
+#if defined(SFF_RUNTIME17) || defined(SFF_VR)
 				// Libraries disagree on whether the speaker sits at 0x00 or 0x08 (the other
 				// slot is a callback object); take whichever slot holds an actor. Form ID and
 				// type are at 0x10 / 0x14 either way.
@@ -156,7 +156,7 @@ namespace SFF::Events
 					} else if (hit(3) && !ui->GameIsPaused() && cfg.recruitAnyone) {
 						Task([]() {
 							auto* pick = RE::CrosshairPickData::GetSingleton();
-#ifdef SFF_RUNTIME17
+#if defined(SFF_RUNTIME17) || defined(SFF_VR)
 							auto ref = pick ? pick->GetActiveTarget().get() : RE::NiPointer<RE::TESObjectREFR>();
 #else
 							auto ref = pick ? pick->target.get() : RE::NiPointer<RE::TESObjectREFR>();
